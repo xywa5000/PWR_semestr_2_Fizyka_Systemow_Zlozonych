@@ -1,0 +1,63 @@
+# ==============================================================================
+# Makefile dla symulacji Monte Carlo perkolacji wezlow (The Burning Method)
+# Kompatybilny z Linux / WSL oraz kompilatorem g++
+# ==============================================================================
+
+CXX      := g++
+CXXFLAGS := -std=c++17 -O3 -Wall -Wextra -pedantic -Iinclude
+LDFLAGS  := 
+
+# Katalogi
+SRCDIR   := src
+INCDIR   := include
+OBJDIR   := obj
+OUTDIR   := output
+
+# Pliki zrodlowe i obiektowe
+SRCS     := $(wildcard $(SRCDIR)/*.cpp)
+OBJS     := $(patsubst $(SRCDIR)/%.cpp, $(OBJDIR)/%.o, $(SRCS))
+TARGET   := percolation_sim
+
+# Domyslny cel
+.PHONY: all clean distclean run run_quick debug help
+
+all: $(TARGET)
+
+$(TARGET): $(OBJS)
+	@echo "[LINK] Konsolidacja programu: $@"
+	$(CXX) $(OBJS) -o $@ $(LDFLAGS)
+	@echo "[DONE] Kompilacja zakonczona sukcesem: ./$@"
+
+$(OBJDIR)/%.o: $(SRCDIR)/%.cpp
+	@mkdir -p $(OBJDIR)
+	@echo "[CXX]  Kompilacja: $<"
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+debug: CXXFLAGS := -std=c++17 -g -O0 -Wall -Wextra -pedantic -Iinclude
+debug: clean $(TARGET)
+
+run: $(TARGET)
+	@echo "[RUN] Uruchamianie symulacji z plikiem config.txt..."
+	./$(TARGET) config.txt
+
+run_quick: $(TARGET)
+	@echo "[RUN] Uruchamianie szybkiego testu z config_quick.txt..."
+	./$(TARGET) config_quick.txt
+
+clean:
+	@echo "[CLEAN] Usuwanie plikow obiektowych i programu..."
+	rm -rf $(OBJDIR) $(TARGET)
+
+distclean: clean
+	@echo "[DISTCLEAN] Usuwanie katalogu wyjsciowego z danymi..."
+	rm -rf $(OUTDIR)
+
+help:
+	@echo "Dostepne cele Makefile:"
+	@echo "  make            - Kompiluje projekt w trybie zoptymalizowanym (-O3)"
+	@echo "  make run        - Kompiluje i uruchamia z domyslnym config.txt"
+	@echo "  make run_quick  - Kompiluje i uruchamia z szybkim config_quick.txt"
+	@echo "  make debug      - Kompiluje z symbolami debugowania (-g -O0)"
+	@echo "  make clean      - Usuwa pliki .o i binarke"
+	@echo "  make distclean  - Usuwa pliki .o, binarke oraz wygenerowane katalogi output/"
+	@echo "  make help       - Wyswietla te pomoc"
