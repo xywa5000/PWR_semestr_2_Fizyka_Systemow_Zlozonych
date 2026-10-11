@@ -1,0 +1,20 @@
+# Kompilacja C++
+*.o
+*.obj
+obj/
+*.exe
+percolation_sim
+
+# Wyjscie symulacji
+site_percolation/output/
+output/
+
+# Srodowiska i edytory
+.vscode/
+.idea/
+*.swp
+*~
+
+# Python cache
+__pycache__/
+*.pyc
