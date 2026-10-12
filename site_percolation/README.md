@@ -136,7 +136,7 @@ grid_output_dir = output/grids
 save_all_grids = false
 save_first_success = true
 save_first_failure = true
-save_grid_interval = 200
+save_grid_interval = 200     # 0 = wylaczone / never (zapis wylaczony)
 
 # Ziarno losowosci (0 = losowe sprzetowe)
 random_seed = 0

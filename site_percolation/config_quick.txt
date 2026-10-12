@@ -8,5 +8,6 @@ grid_output_dir = output/grids_quick
 save_all_grids = false
 save_first_success = true
 save_first_failure = true
+# save_grid_interval: 0 = wylaczone / never
 save_grid_interval = 25
 random_seed = 42
