@@ -15,9 +15,13 @@ probability_p = 0.5927
 # 3. Liczba powtorzen Monte Carlo
 num_rounds = 1000
 
-# 4. Sciezki wyjsciowe
-summary_file_path = output/summary.csv
-grid_output_dir = output/grids
+# 4. Zarzadzanie folderami wyjsciowymi
+# use_timestamp_dir: czy tworzyc unikalny folder output_<data> (np. output_2026-10-13_21-15-30)
+# zapobiega to nadpisywaniu wynikow z poprzednich uruchomien
+use_timestamp_dir = true
+output_base_dir = output
+summary_filename = summary.csv
+grid_subfolder = grids
 
 # 5. Flagi zapisu siatek
 # save_all_grids: czy zapisywac kazda runde (uwaga: dla duzych rund zajmuje duzo miejsca)
@@ -29,9 +33,7 @@ save_first_success = true
 # save_first_failure: czy zapisac pierwsza nieudana probe
 save_first_failure = true
 
-# save_grid_interval: zapis co K rund (0 = wylaczone / never, np. 100 = zapis co setna runde)
-# Uwaga: aby calkowicie wylaczyc generowanie jakichkolwiek plikow siatek,
-# ustaw save_grid_interval = 0 oraz wylacz save_first_success i save_first_failure (false).
+# save_grid_interval: zapis co K rund (0 = wylaczone, np. 100 = zapis co setna runde)
 save_grid_interval = 200
 
 # 6. Ziarno losowosci generatora liczb pseudolosowych
