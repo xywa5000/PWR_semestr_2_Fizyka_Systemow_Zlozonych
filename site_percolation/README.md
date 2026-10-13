@@ -128,23 +128,40 @@ probability_p = 0.5927
 # Liczba rund Monte Carlo
 num_rounds = 1000
 
-# Sciezki zapisu
-summary_file_path = output/summary.csv
-grid_output_dir = output/grids
+# 4. Zarzadzanie folderami wyjsciowymi
+# use_timestamp_dir: czy tworzyc unikalny folder output_<data> (np. output_2026-10-13_21-15-30)
+# zapobiega to nadpisywaniu wynikow z poprzednich uruchomien
+use_timestamp_dir = true
+output_base_dir = output
+summary_filename = summary.csv
+grid_subfolder = grids
 
-# Flagi zapisu pelnych siatek
+# 5. Flagi zapisu pelnych siatek
 save_all_grids = false
 save_first_success = true
 save_first_failure = true
-save_grid_interval = 200     # 0 = wylaczone / never (zapis wylaczony)
+save_grid_interval = 200
 
-# Ziarno losowosci (0 = losowe sprzetowe)
+# 6. Ziarno losowosci (0 = losowe sprzetowe)
 random_seed = 0
 ```
 
 ---
 
-## 6. Format Danych Wyjściowych
+## 6. Format i Struktura Danych Wyjściowych
+
+Każde uruchomienie programu generuje niezależny katalog z datą i godziną: `output_<YYYY-MM-DD_HH-MM-SS>` (np. `output_2026-10-13_21-15-30`), dzięki czemu kolejne symulacje nie nadpisują wcześniejszych wyników. Dodatkowo tworzony jest plik `latest_run.txt` (oraz dowiązanie symboliczne `output_latest`) wskazujący ostatni wykonany eksperyment.
+
+Struktura folderu uruchomienia:
+```
+output_2026-10-13_21-15-30/
+├── summary.csv          # Plik z danymi z kazdej rundy Monte Carlo
+├── config_used.txt      # Kopia parametrow uzytych w tym konkretnym uruchomieniu
+├── grids/               # Selektywne zrzuty pelnych macierzy
+│   ├── grid_round_1.txt
+│   └── grid_round_25.txt
+└── plots/               # Wykresy i mapy (generowane przez visualize.py)
+```
 
 ### `summary.csv`
 Plik z podsumowaniem każdej rundy, idealny do analizy statystycznej w Pythonie / Pandas / R:
@@ -176,18 +193,23 @@ Plik ze zrzutem pełnej planszy z metadanymi w nagłówku:
 
 ## 7. Wizualizacja Wyników (Python)
 
-Do projektu dołączony jest skrypt `visualize.py`:
+Do projektu dołączony jest inteligentny skrypt `visualize.py`, który automatycznie wyszukuje najnowsze dane i pliki siatek:
 
 ```bash
 # Instalacja zaleznosci (jesli potrzebne):
 pip install matplotlib numpy
 
-# 1. Automatyczna wizualizacja wszystkich wygenerowanych danych i wykresow:
+# 1. Automatyczna wizualizacja wszystkich danych z najnowszego uruchomienia:
 python3 visualize.py --all
 
-# 2. Wizualizacja pojedynczej siatki:
-python3 visualize.py --grid output/grids/grid_round_1.txt --out output/plots/grid_1.png
+# 2. Wizualizacja konkretnej siatki (skrypt sam znajdzie plik w najnowszym folderze runa):
+python3 visualize.py --grid 1
+# lub pelna sciezka:
+python3 visualize.py --grid output_2026-10-13_21-15-30/grids/grid_round_1.txt
 
 # 3. Wykresy statystyczne z pliku summary.csv:
-python3 visualize.py --summary output/summary.csv --out output/plots/
+python3 visualize.py --summary
+
+# 4. Wizualizacja konkretnego, archiwalnego katalogu uruchomienia:
+python3 visualize.py --dir output_2026-10-13_21-15-30 --all
 ```

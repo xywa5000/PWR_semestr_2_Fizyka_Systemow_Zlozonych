@@ -49,8 +49,8 @@ clean:
 	rm -rf $(OBJDIR) $(TARGET)
 
 distclean: clean
-	@echo "[DISTCLEAN] Usuwanie katalogu wyjsciowego z danymi..."
-	rm -rf $(OUTDIR)
+	@echo "[DISTCLEAN] Usuwanie katalogow wyjsciowych z danymi oraz znacznikow..."
+	rm -rf $(OUTDIR) output_* latest_run.txt output_latest
 
 help:
 	@echo "Dostepne cele Makefile:"

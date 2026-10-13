@@ -6,8 +6,10 @@ obj/
 percolation_sim
 
 # Wyjscie symulacji
-site_percolation/output/
-output/
+site_percolation/output*/
+output*/
+latest_run.txt
+output_latest
 
 # Srodowiska i edytory
 .vscode/
