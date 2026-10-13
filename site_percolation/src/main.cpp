@@ -146,6 +146,7 @@ int main(int argc, char* argv[]) {
     std::cout << " Wydajnosc (przepustowosc)       : " 
               << std::fixed << std::setprecision(1) 
               << (config.num_rounds / elapsedSeconds.count()) << " rund/s\n";
+    std::cout << " Katalog uruchomienia (Run)      : " << config.run_output_dir << "/\n";
     std::cout << " Plik ze szczegolami rund        : " << config.summary_file_path << "\n";
     std::cout << " Zrzuty siatek zapisane w        : " << config.grid_output_dir << "/\n";
     std::cout << "========================================================\n\n";

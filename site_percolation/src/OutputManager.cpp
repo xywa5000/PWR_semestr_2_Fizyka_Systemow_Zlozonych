@@ -14,19 +14,25 @@ OutputManager::~OutputManager() {
 
 bool OutputManager::initialize() {
     try {
-        // Tworzenie katalogu dla pliku podsumowania, jeśli nie istnieje
-        fs::path summaryPath(config_.summary_file_path);
-        if (summaryPath.has_parent_path()) {
-            fs::create_directories(summaryPath.parent_path());
+        // 1. Tworzenie unikalnego katalogu uruchomienia (np. output_2026-10-13_21-15-30)
+        fs::path runDir(config_.run_output_dir);
+        if (!runDir.empty()) {
+            fs::create_directories(runDir);
         }
 
-        // Tworzenie katalogu na zrzuty siatek
+        // 2. Tworzenie katalogu na zrzuty siatek (np. output_2026-10-13_21-15-30/grids)
         fs::path gridDir(config_.grid_output_dir);
         if (!gridDir.empty()) {
             fs::create_directories(gridDir);
         }
 
-        // Otwarcie pliku CSV do zapisu podsumowania
+        // 3. Upewnienie się, że katalog nadrzędny pliku podsumowania istnieje
+        fs::path summaryPath(config_.summary_file_path);
+        if (summaryPath.has_parent_path()) {
+            fs::create_directories(summaryPath.parent_path());
+        }
+
+        // 4. Otwarcie pliku CSV do zapisu podsumowania
         summaryFile_.open(config_.summary_file_path, std::ios::out | std::ios::trunc);
         if (!summaryFile_.is_open()) {
             std::cerr << "[OutputManager] Blad: Nie mozna utworzyc pliku: " 
@@ -36,6 +42,23 @@ bool OutputManager::initialize() {
 
         // Zapis nagłówka CSV
         summaryFile_ << "Round_ID,Success,Spread_Time,Burned_Trees\n";
+
+        // 5. Zapis kopii konfiguracji do katalogu bieżącego uruchomienia
+        std::ofstream configSnapshot(runDir / "config_used.txt");
+        if (configSnapshot.is_open()) {
+            config_.print(configSnapshot);
+        }
+
+        // 6. Zapis wskaźnika do najnowszego uruchomienia (latest_run.txt) w katalogu roboczym
+        std::ofstream latestRunFile("latest_run.txt");
+        if (latestRunFile.is_open()) {
+            latestRunFile << config_.run_output_dir << "\n";
+        }
+
+        // 7. Próba utworzenia / aktualizacji symlinka output_latest (dla wygody na WSL / Linux)
+        std::error_code ec;
+        fs::remove("output_latest", ec);
+        fs::create_directory_symlink(config_.run_output_dir, "output_latest", ec);
 
         return true;
     } catch (const std::exception& e) {

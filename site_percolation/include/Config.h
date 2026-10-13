@@ -18,9 +18,16 @@ public:
     double probability_p = 0.5927; // Prawdopodobieństwo zajęcia węzła przez drzewo (p)
     int num_rounds = 1000;         // Liczba powtórzeń symulacji Monte Carlo
 
-    // Ścieżki wyjściowe
-    std::string summary_file_path = "output/summary.csv"; // Ścieżka do pliku podsumowującego
-    std::string grid_output_dir = "output/grids";         // Katalog na zrzuty siatek
+    // Zarządzanie katalogami i ścieżkami wyjściowymi
+    std::string output_base_dir = "output";               // Bazowy przedrostek folderu wyjściowego (np. output)
+    bool use_timestamp_dir = true;                         // Czy generować unikalny folder output_<data> dla każdego uruchomienia
+    std::string run_timestamp = "";                        // Znacznik czasu bieżącego uruchomienia (np. 2026-10-13_21-15-30)
+    std::string run_output_dir = "";                       // Rzeczywisty folder bieżącego uruchomienia (np. output_2026-10-13_21-15-30)
+    std::string summary_filename = "summary.csv";          // Nazwa pliku podsumowującego
+    std::string grid_subfolder = "grids";                  // Podfolder na zrzuty siatek
+
+    std::string summary_file_path = "";                    // Pełna ścieżka do pliku podsumowującego
+    std::string grid_output_dir = "";                      // Pełna ścieżka do katalogu zrzutów siatek
 
     // Flagi sterujące zapisem siatek
     bool save_all_grids = false;       // Czy zapisywać siatki ze wszystkich rund
@@ -34,7 +41,7 @@ public:
     /**
      * @brief Konstruktor domyślny.
      */
-    Config() = default;
+    Config();
 
     /**
      * @brief Wczytuje konfigurację z pliku tekstowego w formacie klucz=wartość / INI.
@@ -42,6 +49,11 @@ public:
      * @return true w przypadku sukcesu, false w przypadku błędu.
      */
     bool loadFromFile(const std::string& filepath);
+
+    /**
+     * @brief Inicjalizuje ścieżki wyjściowe (tworzy znacznik czasu i folder output_<data>).
+     */
+    void initializeRunPaths();
 
     /**
      * @brief Sprawdza poprawność wczytanych parametrów.
@@ -55,6 +67,11 @@ public:
      * @param os Strumień wyjściowy (np. std::cout).
      */
     void print(std::ostream& os = std::cout) const;
+
+    /**
+     * @brief Generuje znacznik czasu w formacie YYYY-MM-DD_HH-MM-SS.
+     */
+    static std::string generateTimestamp();
 
 private:
     static std::string trim(const std::string& str);
