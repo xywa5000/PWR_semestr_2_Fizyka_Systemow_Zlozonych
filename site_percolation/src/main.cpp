@@ -9,6 +9,7 @@
 #include <cmath>
 #include <string>
 #include <algorithm>
+#include <vector>
 
 void printUsage(const char* progName) {
     std::cout << "Uzycie: " << progName << " [sciezka_do_pliku_konfiguracyjnego]\n"
@@ -30,12 +31,12 @@ int main(int argc, char* argv[]) {
 
     std::cout << "========================================================\n";
     std::cout << "    SYMULACJA MONTE CARLO PERKOLACJI WEZLOW (2D)        \n";
-    std::cout << "       Metoda rozprzestrzeniania ognia (The Burning)   \n";
+    std::cout << "  Metoda rozprzestrzeniania ognia (The Burning Method) \n";
     std::cout << "========================================================\n\n";
 
     // 1. Wczytanie i walidacja konfiguracji
     Config config;
-    std::cout << "[INFO] Wczytywanie konfiguracji z pliku: " << configPath << " ...\n";
+    std::cout << "[INFO] Wczytywanie konfiguracji: " << configPath << " ...\n";
     if (!config.loadFromFile(configPath)) {
         std::cerr << "[BLAD] Nie powiodlo sie wczytanie pliku konfiguracji: " << configPath << "\n";
         return 1;
@@ -52,104 +53,147 @@ int main(int argc, char* argv[]) {
     // 2. Inicjalizacja zarzadzania wyjsciem
     OutputManager outputManager(config);
     if (!outputManager.initialize()) {
-        std::cerr << "[BLAD] Nie powiodla sie inicjalizacja modulow wyjscia (pliki/katalogi).\n";
+        std::cerr << "[BLAD] Nie powiodla sie inicjalizacja plikow wyjsciowych.\n";
         return 1;
     }
 
-    // 3. Przygotowanie symulacji oraz siatki
+    // 3. Generowanie listy punktow pomiarowych (W, H, p)
+    std::vector<ExperimentPoint> points = config.generateExperimentPoints();
+    const size_t totalPoints = points.size();
+    const long long totalRoundsAll = static_cast<long long>(totalPoints) * config.num_rounds;
+
+    std::cout << "\n[INFO] Rozpoczynanie obliczen: " << totalPoints 
+              << " punktow x " << config.num_rounds 
+              << " rund = " << totalRoundsAll << " symulacji lacznie...\n\n";
+
     Simulation simulation(config);
-    Grid grid(config.width, config.height);
-
-    std::cout << "\n[INFO] Rozpoczynanie obliczen Monte Carlo (" << config.num_rounds << " rund)...\n";
-
     auto startTime = std::chrono::high_resolution_clock::now();
 
-    // Akumulatory statystyczne
-    long long totalSuccessful = 0;
-    long long totalSpreadTime = 0;
-    long long totalSpreadTimeSuccess = 0;
-    long long totalSpreadTimeFailure = 0;
-    long long totalBurnedTrees = 0;
-    long long totalTrees = 0;
+    std::vector<AggregatedResult> allAggResults;
+    allAggResults.reserve(totalPoints);
 
-    const int progressStep = std::max(1, config.num_rounds / 100);
+    // 4. Glowna petla eksperymentu po punktach pomiarowych
+    for (size_t pIdx = 0; pIdx < totalPoints; ++pIdx) {
+        const auto& pt = points[pIdx];
+        outputManager.resetPointGridFlags();
 
-    // 4. Glowna petla Monte Carlo
-    for (int round = 1; round <= config.num_rounds; ++round) {
-        SimulationResult result = simulation.runRound(round, grid);
+        Grid grid(pt.width, pt.height);
 
-        // Zapis do CSV
-        outputManager.recordResult(result);
+        long long pointSuccesses = 0;
+        long long pointSpreadTime = 0;
+        long long pointSpreadTimeSucc = 0;
+        long long pointSpreadTimeFail = 0;
+        long long pointBurned = 0;
+        long long pointTotalTrees = 0;
 
-        // Warunkowy zrzut siatki
-        outputManager.maybeSaveGrid(result, grid);
+        const int progressStep = std::max(1, config.num_rounds / 50);
 
-        // Aktualizacja statystyk
-        if (result.success) {
-            totalSuccessful++;
-            totalSpreadTimeSuccess += result.spread_time;
-        } else {
-            totalSpreadTimeFailure += result.spread_time;
+        for (int round = 1; round <= config.num_rounds; ++round) {
+            SimulationResult result = simulation.runRound(round, grid, pt.p);
+
+            // Zapis szczegolowy (pojedyncza runda)
+            outputManager.recordDetailedResult(pt.width, pt.height, pt.p, result);
+
+            // Warunkowy zrzut siatki
+            outputManager.maybeSaveGrid(pt.width, pt.height, pt.p, result, grid);
+
+            // Akumulacja statystyk
+            if (result.success) {
+                pointSuccesses++;
+                pointSpreadTimeSucc += result.spread_time;
+            } else {
+                pointSpreadTimeFail += result.spread_time;
+            }
+            pointSpreadTime += result.spread_time;
+            pointBurned += result.burned_trees;
+            pointTotalTrees += result.total_trees;
+
+            // Wskaznik postepu w obrebie punktu
+            if (round % progressStep == 0 || round == config.num_rounds) {
+                double pct = (100.0 * round) / config.num_rounds;
+                std::cout << "\r[" << (pIdx + 1) << "/" << totalPoints << "] "
+                          << "W=" << pt.width << " H=" << pt.height 
+                          << " p=" << std::fixed << std::setprecision(4) << pt.p << " | "
+                          << "Runda " << round << "/" << config.num_rounds
+                          << " (" << std::fixed << std::setprecision(0) << pct << "%) "
+                          << "| P_perc=" << std::setprecision(3) << (static_cast<double>(pointSuccesses) / round)
+                          << std::flush;
+            }
         }
-        totalSpreadTime += result.spread_time;
-        totalBurnedTrees += result.burned_trees;
-        totalTrees += result.total_trees;
+        std::cout << "\n";
 
-        // Wskaznik postepu
-        if (round % progressStep == 0 || round == config.num_rounds) {
-            double percent = (100.0 * round) / config.num_rounds;
-            std::cout << "\r[POSTEP] Runda " << round << "/" << config.num_rounds
-                      << " (" << std::fixed << std::setprecision(1) << percent << "%) "
-                      << "| Sukcesy: " << totalSuccessful << std::flush;
-        }
+        // Obliczenie statystyk zagregowanych dla biezacego punktu
+        AggregatedResult agg;
+        agg.point_id = pt.point_id;
+        agg.width = pt.width;
+        agg.height = pt.height;
+        agg.p = pt.p;
+        agg.total_rounds = config.num_rounds;
+        agg.successful_rounds = static_cast<int>(pointSuccesses);
+        agg.percolation_probability = static_cast<double>(pointSuccesses) / config.num_rounds;
+        agg.std_error = std::sqrt(agg.percolation_probability * (1.0 - agg.percolation_probability) / config.num_rounds);
+        agg.avg_spread_time = static_cast<double>(pointSpreadTime) / config.num_rounds;
+        agg.avg_spread_time_succ = (pointSuccesses > 0) ? 
+            (static_cast<double>(pointSpreadTimeSucc) / pointSuccesses) : 0.0;
+        agg.avg_spread_time_fail = (config.num_rounds - pointSuccesses > 0) ? 
+            (static_cast<double>(pointSpreadTimeFail) / (config.num_rounds - pointSuccesses)) : 0.0;
+        agg.avg_burned_trees = static_cast<double>(pointBurned) / config.num_rounds;
+        agg.avg_burned_fraction = (pointTotalTrees > 0) ? 
+            (static_cast<double>(pointBurned) / pointTotalTrees) : 0.0;
+
+        // Zapis do pliku zagregowanego (percolation_summary.csv)
+        outputManager.recordAggregatedResult(agg);
+        allAggResults.push_back(agg);
     }
-    std::cout << "\n";
 
     auto endTime = std::chrono::high_resolution_clock::now();
     std::chrono::duration<double> elapsedSeconds = endTime - startTime;
 
-    // Zamkniecie plikow wyjsciowych
     outputManager.close();
 
-    // 5. Prezentacja wynikow koncowych
-    double percolationProb = static_cast<double>(totalSuccessful) / config.num_rounds;
-    // Standard error of proportion: sqrt(p * (1 - p) / N)
-    double stdError = std::sqrt(percolationProb * (1.0 - percolationProb) / config.num_rounds);
+    // 5. Prezentacja tabeli wynikow
+    std::cout << "\n========================================================================================\n";
+    std::cout << "                           PODSUMOWANIE PUNTKOW POMIAROWYCH                             \n";
+    std::cout << "========================================================================================\n";
+    std::cout << std::left 
+              << std::setw(6)  << "ID"
+              << std::setw(12) << "W x H"
+              << std::setw(10) << "p"
+              << std::setw(20) << "P_perkolacji +/- SE"
+              << std::setw(14) << "Sredni czas"
+              << std::setw(16) << "Spalone drzewa"
+              << "\n";
+    std::cout << "----------------------------------------------------------------------------------------\n";
 
-    double avgSpreadTime = static_cast<double>(totalSpreadTime) / config.num_rounds;
-    double avgSpreadTimeSucc = (totalSuccessful > 0) ? 
-        (static_cast<double>(totalSpreadTimeSuccess) / totalSuccessful) : 0.0;
-    double avgSpreadTimeFail = (config.num_rounds - totalSuccessful > 0) ? 
-        (static_cast<double>(totalSpreadTimeFailure) / (config.num_rounds - totalSuccessful)) : 0.0;
+    for (const auto& agg : allAggResults) {
+        std::string dim = std::to_string(agg.width) + "x" + std::to_string(agg.height);
+        std::ostringstream pStr;
+        pStr << std::fixed << std::setprecision(4) << agg.p;
 
-    double avgBurnedTrees = static_cast<double>(totalBurnedTrees) / config.num_rounds;
-    double avgBurnedFraction = (totalTrees > 0) ? 
-        (static_cast<double>(totalBurnedTrees) / totalTrees) : 0.0;
+        std::ostringstream probStr;
+        probStr << std::fixed << std::setprecision(4) << agg.percolation_probability 
+                << " +/- " << std::setprecision(4) << agg.std_error;
 
-    std::cout << "\n========================================================\n";
-    std::cout << "                 PODSUMOWANIE WYNIKOW                   \n";
-    std::cout << "========================================================\n";
-    std::cout << " Wykonanych rund Monte Carlo     : " << config.num_rounds << "\n";
-    std::cout << " Udanych prob perkolacji         : " << totalSuccessful << "\n";
-    std::cout << " Nieudanych prob                 : " << (config.num_rounds - totalSuccessful) << "\n";
-    std::cout << " Prawdopodobienstwo perkolacji P : " 
-              << std::fixed << std::setprecision(5) << percolationProb 
-              << " +/- " << std::setprecision(5) << stdError << "\n";
-    std::cout << "--------------------------------------------------------\n";
-    std::cout << " Sredni czas pozaru (wszystkie)  : " << std::fixed << std::setprecision(2) << avgSpreadTime << " tur\n";
-    std::cout << " Sredni czas (udane perkolacje)  : " << std::fixed << std::setprecision(2) << avgSpreadTimeSucc << " tur\n";
-    std::cout << " Sredni czas (nieudane proby)    : " << std::fixed << std::setprecision(2) << avgSpreadTimeFail << " tur\n";
-    std::cout << " Srednia liczba spalonych drzew  : " << std::fixed << std::setprecision(1) << avgBurnedTrees << "\n";
-    std::cout << " Sredni ulamek spalonych drzew   : " << std::fixed << std::setprecision(4) << (avgBurnedFraction * 100.0) << " %\n";
-    std::cout << "--------------------------------------------------------\n";
-    std::cout << " Czas trwania obliczen           : " << std::fixed << std::setprecision(3) << elapsedSeconds.count() << " s\n";
-    std::cout << " Wydajnosc (przepustowosc)       : " 
-              << std::fixed << std::setprecision(1) 
-              << (config.num_rounds / elapsedSeconds.count()) << " rund/s\n";
-    std::cout << " Katalog uruchomienia (Run)      : " << config.run_output_dir << "/\n";
-    std::cout << " Plik ze szczegolami rund        : " << config.summary_file_path << "\n";
-    std::cout << " Zrzuty siatek zapisane w        : " << config.grid_output_dir << "/\n";
-    std::cout << "========================================================\n\n";
+        std::cout << std::left
+                  << std::setw(6)  << agg.point_id
+                  << std::setw(12) << dim
+                  << std::setw(10) << pStr.str()
+                  << std::setw(20) << probStr.str()
+                  << std::setw(14) << (std::to_string(static_cast<int>(agg.avg_spread_time)) + " tur")
+                  << std::setw(16) << (std::to_string(static_cast<int>(agg.avg_burned_trees)) + " (" + 
+                                       std::to_string(static_cast<int>(agg.avg_burned_fraction * 100)) + "%)")
+                  << "\n";
+    }
+
+    std::cout << "----------------------------------------------------------------------------------------\n";
+    std::cout << " Laczny czas obliczen     : " << std::fixed << std::setprecision(3) << elapsedSeconds.count() << " s\n";
+    std::cout << " Srednia wydajnosc        : " << std::fixed << std::setprecision(1) 
+              << (totalRoundsAll / elapsedSeconds.count()) << " rund/s\n";
+    std::cout << " Plik szczegolowy (CSV)   : " << config.summary_file_path << "\n";
+    std::cout << " Plik z krzywymi (CSV)    : " << config.aggregated_file_path << "\n";
+    std::cout << " Katalog zrzutow siatek   : " << config.grid_output_dir << "/\n";
+    std::cout << " Katalog uruchomienia     : " << config.run_output_dir << "/\n";
+    std::cout << "========================================================================================\n\n";
 
     return 0;
 }

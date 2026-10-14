@@ -6,6 +6,7 @@
 #include <iomanip>
 #include <chrono>
 #include <ctime>
+#include <cmath>
 #include <filesystem>
 
 Config::Config() {
@@ -37,7 +38,8 @@ void Config::initializeRunPaths() {
         run_output_dir = output_base_dir;
     }
 
-    summary_file_path = run_output_dir + "/" + summary_filename;
+    summary_file_path = run_output_dir + "/" + detailed_summary_filename;
+    aggregated_file_path = run_output_dir + "/" + aggregated_summary_filename;
     grid_output_dir = run_output_dir + "/" + grid_subfolder;
 }
 
@@ -64,6 +66,134 @@ bool Config::parseBool(const std::string& str) {
     return (s == "true" || s == "1" || s == "yes" || s == "y" || s == "tak" || s == "t");
 }
 
+std::vector<double> Config::parseDoubleRange(const std::string& str) {
+    std::vector<double> result;
+    std::string s = trim(str);
+    if (s.empty()) return result;
+
+    std::vector<std::string> tokens;
+    std::stringstream ss(s);
+    std::string token;
+    while (std::getline(ss, token, ':')) {
+        std::string t = trim(token);
+        if (!t.empty()) {
+            tokens.push_back(t);
+        }
+    }
+
+    if (tokens.size() == 1) {
+        result.push_back(std::stod(tokens[0]));
+        return result;
+    }
+
+    if (tokens.size() == 2) {
+        double start = std::stod(tokens[0]);
+        double stop = std::stod(tokens[1]);
+        double step = (stop >= start) ? 0.05 : -0.05;
+        int count = static_cast<int>(std::round(std::abs(stop - start) / std::abs(step))) + 1;
+        for (int i = 0; i < count; ++i) {
+            double v = start + i * step;
+            if ((step > 0 && v > stop + 1e-9) || (step < 0 && v < stop - 1e-9)) break;
+            v = std::round(v * 1e6) / 1e6;
+            result.push_back(v);
+        }
+        return result;
+    }
+
+    if (tokens.size() >= 3) {
+        double t1 = std::stod(tokens[0]);
+        double t2 = std::stod(tokens[1]);
+        double t3 = std::stod(tokens[2]);
+
+        double start = t1;
+        double stop = t2;
+        double step = t3;
+
+        // Jeśli podano start : krok : stop (np. 0.4 : 0.05 : 0.8)
+        if (t3 > t2 && t2 > 0.0 && t2 < (t3 - t1)) {
+            start = t1;
+            step = t2;
+            stop = t3;
+        }
+
+        if (step <= 0.0 || start > stop) {
+            result.push_back(start);
+            return result;
+        }
+
+        int count = static_cast<int>(std::round((stop - start) / step)) + 1;
+        for (int i = 0; i < count; ++i) {
+            double v = start + i * step;
+            if (v > stop + 1e-9) break;
+            v = std::round(v * 1e6) / 1e6;
+            result.push_back(v);
+        }
+        return result;
+    }
+
+    return result;
+}
+
+std::vector<int> Config::parseIntRange(const std::string& str) {
+    std::vector<int> result;
+    std::string s = trim(str);
+    if (s.empty()) return result;
+
+    std::vector<std::string> tokens;
+    std::stringstream ss(s);
+    std::string token;
+    while (std::getline(ss, token, ':')) {
+        std::string t = trim(token);
+        if (!t.empty()) {
+            tokens.push_back(t);
+        }
+    }
+
+    if (tokens.size() == 1) {
+        result.push_back(std::stoi(tokens[0]));
+        return result;
+    }
+
+    if (tokens.size() == 2) {
+        int start = std::stoi(tokens[0]);
+        int stop = std::stoi(tokens[1]);
+        int step = (stop >= start) ? 1 : -1;
+        for (int v = start; (step > 0 ? v <= stop : v >= stop); v += step) {
+            result.push_back(v);
+        }
+        return result;
+    }
+
+    if (tokens.size() >= 3) {
+        int t1 = std::stoi(tokens[0]);
+        int t2 = std::stoi(tokens[1]);
+        int t3 = std::stoi(tokens[2]);
+
+        int start = t1;
+        int stop = t2;
+        int step = t3;
+
+        // Jeśli podano start : krok : stop (np. 100 : 10 : 200)
+        if (t3 > t2 && t2 > 0 && t2 < (t3 - t1)) {
+            start = t1;
+            step = t2;
+            stop = t3;
+        }
+
+        if (step <= 0 || start > stop) {
+            result.push_back(start);
+            return result;
+        }
+
+        for (int v = start; v <= stop; v += step) {
+            result.push_back(v);
+        }
+        return result;
+    }
+
+    return result;
+}
+
 bool Config::loadFromFile(const std::string& filepath) {
     std::ifstream file(filepath);
     if (!file.is_open()) {
@@ -73,13 +203,11 @@ bool Config::loadFromFile(const std::string& filepath) {
 
     std::string line;
     int lineNumber = 0;
-    bool explicitSummaryPath = false;
-    bool explicitGridDir = false;
+    bool explicitSize = false;
 
     while (std::getline(file, line)) {
         lineNumber++;
 
-        // Usuwanie komentarzy (znak # lub ;)
         size_t commentPos = line.find_first_of("#;");
         if (commentPos != std::string::npos) {
             line = line.substr(0, commentPos);
@@ -101,12 +229,24 @@ bool Config::loadFromFile(const std::string& filepath) {
         std::string val = trim(line.substr(eqPos + 1));
 
         try {
-            if (key == "width") {
-                width = std::stoi(val);
+            if (key == "grid_size" || key == "size" || key == "L") {
+                width_str = val;
+                height_str = val;
+                width_values = parseIntRange(val);
+                height_values = width_values;
+                square_grid = true;
+                explicitSize = true;
+            } else if (key == "width") {
+                width_str = val;
+                width_values = parseIntRange(val);
             } else if (key == "height") {
-                height = std::stoi(val);
+                height_str = val;
+                height_values = parseIntRange(val);
+            } else if (key == "square_grid") {
+                square_grid = parseBool(val);
             } else if (key == "probability_p" || key == "p") {
-                probability_p = std::stod(val);
+                probability_p_str = val;
+                p_values = parseDoubleRange(val);
             } else if (key == "num_rounds" || key == "rounds") {
                 num_rounds = std::stoi(val);
             } else if (key == "output_base_dir" || key == "output_dir") {
@@ -114,24 +254,11 @@ bool Config::loadFromFile(const std::string& filepath) {
             } else if (key == "use_timestamp_dir") {
                 use_timestamp_dir = parseBool(val);
             } else if (key == "summary_filename") {
-                summary_filename = val;
+                detailed_summary_filename = val;
+            } else if (key == "aggregated_filename") {
+                aggregated_summary_filename = val;
             } else if (key == "grid_subfolder") {
                 grid_subfolder = val;
-            } else if (key == "summary_file_path" || key == "summary_file") {
-                explicitSummaryPath = true;
-                std::filesystem::path p(val);
-                if (p.has_parent_path()) {
-                    output_base_dir = p.parent_path().string();
-                }
-                summary_filename = p.filename().string();
-                summary_file_path = val;
-            } else if (key == "grid_output_dir" || key == "grid_dir") {
-                explicitGridDir = true;
-                std::filesystem::path p(val);
-                if (p.has_filename()) {
-                    grid_subfolder = p.filename().string();
-                }
-                grid_output_dir = val;
             } else if (key == "save_all_grids") {
                 save_all_grids = parseBool(val);
             } else if (key == "save_first_success") {
@@ -152,69 +279,111 @@ bool Config::loadFromFile(const std::string& filepath) {
         }
     }
 
-    // Jeśli włączone są katalogi ze znacznikiem czasu (domyślnie),
-    // wyznaczamy właściwe ścieżki w folderze output_<data>
-    initializeRunPaths();
-
-    if (!use_timestamp_dir) {
-        if (explicitSummaryPath) {
-            // Zachowaj dokladna sciezke podana bezposrednio w pliku
-        }
-        if (explicitGridDir) {
-            // Zachowaj dokladna sciezke podana bezposrednio w pliku
-        }
+    if (!explicitSize && square_grid && width_values.size() == height_values.size()) {
+        // Jeśli użytkownik jawnie wymusił square_grid, upewniamy się, że rozmiary są zgodne
     }
 
+    initializeRunPaths();
     return true;
 }
 
+std::vector<ExperimentPoint> Config::generateExperimentPoints() const {
+    std::vector<ExperimentPoint> points;
+    int pointId = 1;
+
+    if (square_grid && width_values.size() == height_values.size()) {
+        // Sprzężona zmiana W = H (siatki kwadratowe L x L)
+        for (size_t i = 0; i < width_values.size(); ++i) {
+            int w = width_values[i];
+            int h = height_values[i];
+            for (double p : p_values) {
+                points.push_back({pointId++, w, h, p});
+            }
+        }
+    } else {
+        // Iloczyn kartezjański W x H x p
+        for (int w : width_values) {
+            for (int h : height_values) {
+                for (double p : p_values) {
+                    points.push_back({pointId++, w, h, p});
+                }
+            }
+        }
+    }
+
+    return points;
+}
+
+bool Config::isSweep() const {
+    return (p_values.size() > 1 || width_values.size() > 1 || height_values.size() > 1);
+}
+
 bool Config::validate(std::string& errorMessage) const {
-    if (width <= 0) {
-        errorMessage = "Szerokosc siatki (width) musi byc wieksza niz 0.";
+    if (width_values.empty()) {
+        errorMessage = "Brak poprawnych wartosci dla szerokosci (width).";
         return false;
     }
-    if (height <= 0) {
-        errorMessage = "Wysokosc siatki (height) musi byc wieksza niz 0.";
+    for (int w : width_values) {
+        if (w <= 0) {
+            errorMessage = "Szerokosc (width) musi byc wieksza niz 0.";
+            return false;
+        }
+    }
+
+    if (height_values.empty()) {
+        errorMessage = "Brak poprawnych wartosci dla wysokosci (height).";
         return false;
     }
-    if (probability_p < 0.0 || probability_p > 1.0) {
-        errorMessage = "Prawdopodobienstwo zajecia (probability_p) musi byc w przedziale [0.0, 1.0].";
+    for (int h : height_values) {
+        if (h <= 0) {
+            errorMessage = "Wysokosc (height) musi byc wieksza niz 0.";
+            return false;
+        }
+    }
+
+    if (p_values.empty()) {
+        errorMessage = "Brak poprawnych wartosci dla prawdopodobienstwa (probability_p).";
         return false;
     }
+    for (double p : p_values) {
+        if (p < 0.0 || p > 1.0) {
+            errorMessage = "Prawdopodobienstwo p musi byc w przedziale [0.0, 1.0].";
+            return false;
+        }
+    }
+
     if (num_rounds <= 0) {
-        errorMessage = "Liczba rund (num_rounds) musi byc wieksza niz 0.";
+        errorMessage = "Liczba rund na punkt (num_rounds) musi byc wieksza niz 0.";
         return false;
     }
-    if (summary_file_path.empty()) {
-        errorMessage = "Sciezka do pliku podsumowujacego (summary_file_path) nie moze byc pusta.";
-        return false;
-    }
-    if (grid_output_dir.empty()) {
-        errorMessage = "Katalog zapisu siatek (grid_output_dir) nie moze byc pusty.";
-        return false;
-    }
-    if (save_grid_interval < 0) {
-        errorMessage = "Interwal zapisu siatek (save_grid_interval) nie moze byc ujemny.";
-        return false;
-    }
+
     return true;
 }
 
 void Config::print(std::ostream& os) const {
+    auto points = generateExperimentPoints();
+
     os << "====================================================\n";
     os << "           PARAMETRY SYMULACJI MONTE CARLO          \n";
     os << "====================================================\n";
-    os << " Wymiary siatki (W x H)    : " << width << " x " << height << "\n";
-    os << " Prawdopodobienstwo (p)    : " << std::fixed << std::setprecision(4) << probability_p << "\n";
-    os << " Liczba rund Monte Carlo   : " << num_rounds << "\n";
+    os << " Zakres szerokosci (W)     : " << width_str 
+       << " -> [" << width_values.size() << " wartosci]\n";
+    os << " Zakres wysokosci (H)      : " << height_str 
+       << " -> [" << height_values.size() << " wartosci]\n";
+    os << " Zakres p (probability_p)  : " << probability_p_str 
+       << " -> [" << p_values.size() << " wartosci]\n";
+    os << " Tryb siatki kwadratowej   : " << (square_grid ? "TAK (W = H)" : "NIE") << "\n";
+    os << " Liczba punktow pomiaru    : " << points.size() << "\n";
+    os << " Liczba rund na punkt      : " << num_rounds << "\n";
+    os << " Laczna liczba symulacji   : " << (points.size() * num_rounds) << "\n";
     os << " Ziarno RNG (random_seed)  : " << (random_seed == 0 ? "losowe (hardware/dev)" : std::to_string(random_seed)) << "\n";
     os << " Katalog uruchomienia (Run): " << run_output_dir << "\n";
-    os << " Plik podsumowania (CSV)   : " << summary_file_path << "\n";
+    os << " Plik szczegolowy (CSV)    : " << summary_file_path << "\n";
+    os << " Plik krzywych (makro CSV) : " << aggregated_file_path << "\n";
     os << " Katalog zrzutow siatek    : " << grid_output_dir << "\n";
     os << " Zapis z timestampem       : " << (use_timestamp_dir ? "TAK" : "NIE") << "\n";
-    os << " Zapis wszystkich siatek   : " << (save_all_grids ? "TAK" : "NIE") << "\n";
-    os << " Zapis 1. sukcesu          : " << (save_first_success ? "TAK" : "NIE") << "\n";
-    os << " Zapis 1. porazki          : " << (save_first_failure ? "TAK" : "NIE") << "\n";
+    os << " Zapis siatek (1. sukces)  : " << (save_first_success ? "TAK" : "NIE") << "\n";
+    os << " Zapis siatek (1. porazka) : " << (save_first_failure ? "TAK" : "NIE") << "\n";
     os << " Interwal zapisu siatek    : " << (save_grid_interval > 0 ? ("co " + std::to_string(save_grid_interval) + " rund") : "wylaczony") << "\n";
     os << "====================================================\n";
 }

@@ -11,12 +11,15 @@ Simulation::Simulation(const Config& config)
     }
 }
 
-SimulationResult Simulation::runRound(int round_id, Grid& grid) {
+SimulationResult Simulation::runRound(int round_id, Grid& grid, double probability_p) {
     SimulationResult result;
     result.round_id = round_id;
 
+    double p = (probability_p >= 0.0) ? probability_p : 
+        (config_.p_values.empty() ? 0.5927 : config_.p_values[0]);
+
     // 1. Inicjalizacja siatki i podpalenie górnej krawędzi (r = 0)
-    int initialFireCount = grid.initialize(config_.probability_p, rng_);
+    int initialFireCount = grid.initialize(p, rng_);
     result.total_trees = grid.countTotalTrees();
 
     // Jeśli na górnej krawędzi nie pojawiło się żadne drzewo, pożar nie wybucha
@@ -63,13 +66,11 @@ SimulationResult Simulation::runRound(int round_id, Grid& grid) {
             grid.getVonNeumannNeighbors(cell.r, cell.c, neighbors);
 
             for (const auto& nb : neighbors) {
-                // Jeśli sąsiad to zdrowe drzewo (-1), ogień zajmuje je w turze (currentTurn + 1)
                 if (grid.getCell(nb.r, nb.c) == CellState::HEALTHY_TREE) {
                     grid.setCell(nb.r, nb.c, currentTurn + 1);
                     nextFrontier.push_back(nb);
                     burnedTrees++;
 
-                    // Sprawdzenie, czy ogień dotarł do dolnego wiersza (r = height - 1)
                     if (nb.r == height - 1 && !reachedBottom) {
                         reachedBottom = true;
                         percolationTime = currentTurn + 1;

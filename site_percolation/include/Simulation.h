@@ -35,10 +35,11 @@ public:
      * 2. Wykonuje propagację fali ognia krok po kroku (BFS) do wygaśnięcia.
      * 3. Weryfikuje warunek perkolacji (czy ogień osiągnął dół siatki).
      * @param round_id Numer identyfikacyjny bieżącej rundy.
-     * @param grid Referencja do obiektu siatki (zostanie zmodyfikowana i przechowa stan końcowy).
+     * @param grid Referencja do obiektu siatki.
+     * @param probability_p Prawdopodobieństwo zajęcia węzła (-1.0 oznacza pobranie domyślnego z config).
      * @return Wynik symulacji w strukturze SimulationResult.
      */
-    SimulationResult runRound(int round_id, Grid& grid);
+    SimulationResult runRound(int round_id, Grid& grid, double probability_p = -1.0);
 
     /**
      * @brief Zwraca referencję do wewnętrznego generatora liczb losowych.

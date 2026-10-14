@@ -8,66 +8,75 @@
 #include <string>
 
 /**
- * @brief Klasa zarządzająca zapisem wyników symulacji do plików.
- * Optymalizuje zapis dla dużej liczby prób Monte Carlo:
- * - Ciągły strumieniowy zapis podsumowań do pliku CSV (O(1) pamięci RAM, minimalne I/O).
- * - Selektywny zrzut pełnych map siatek (gridów) z numerami tur w celu oszczędności miejsca na dysku.
+ * @brief Struktura przechowująca zagregowane statystyki dla danego punktu pomiarowego (W, H, p).
+ */
+struct AggregatedResult {
+    int point_id = 1;
+    int width = 100;
+    int height = 100;
+    double p = 0.5927;
+    int total_rounds = 0;
+    int successful_rounds = 0;
+    double percolation_probability = 0.0;
+    double std_error = 0.0;
+    double avg_spread_time = 0.0;
+    double avg_spread_time_succ = 0.0;
+    double avg_spread_time_fail = 0.0;
+    double avg_burned_trees = 0.0;
+    double avg_burned_fraction = 0.0;
+};
+
+/**
+ * @brief Klasa zarządzająca zapisem wyników symulacji do plików CSV i plików tekstowych.
  */
 class OutputManager {
 public:
-    /**
-     * @brief Konstruktor menedżera wyjścia.
-     * @param config Obiekt konfiguracji symulacji.
-     */
     explicit OutputManager(const Config& config);
-
-    /**
-     * @brief Destruktor zamykający otwarte pliki.
-     */
     ~OutputManager();
 
     /**
-     * @brief Inicjalizuje katalogi wyjściowe oraz plik podsumowania CSV.
-     * Tworzy nagłówek w pliku summary.csv.
-     * @return true w przypadku pomyślnej inicjalizacji, false przy błędzie.
+     * @brief Inicjalizuje katalogi wyjściowe oraz pliki podsumowań CSV (szczegółowy i zagregowany).
      */
     bool initialize();
 
     /**
+     * @brief Resetuje flagi zapisu pierwszej udanej/nieudanej siatki przed rozpoczęciem nowego punktu pomiarowego.
+     */
+    void resetPointGridFlags();
+
+    /**
      * @brief Dopisuje wynik pojedynczej rundy do pliku summary.csv.
-     * Format: Round_ID,Success,Spread_Time,Burned_Trees
-     * @param result Wynik rundy.
+     * Format: Width,Height,Probability_p,Round_ID,Success,Spread_Time,Burned_Trees
      */
-    void recordResult(const SimulationResult& result);
+    void recordDetailedResult(int width, int height, double p, const SimulationResult& result);
 
     /**
-     * @brief Warunkowo zapisuje pełną siatkę do pliku tekstowego na podstawie konfiguracji.
-     * @param result Wynik bieżącej rundy.
-     * @param grid Siatka po zakończeniu rozprzestrzeniania się pożaru.
-     * @return true jeśli siatka została zapisana, false w przeciwnym razie.
+     * @brief Dopisuje zagregowane statystyki punktu pomiarowego do percolation_summary.csv.
      */
-    bool maybeSaveGrid(const SimulationResult& result, const Grid& grid);
+    void recordAggregatedResult(const AggregatedResult& agg);
 
     /**
-     * @brief Bezpośredni zapis pełnej siatki do pliku o formacie grid_round_<ID>.txt.
-     * @param round_id Numer rundy.
-     * @param result Wynik rundy.
-     * @param grid Obiekt siatki.
-     * @return true jeśli zapis się powiódł, false przy błędzie.
+     * @brief Warunkowo zapisuje siatkę do pliku tekstowego.
      */
-    bool saveGrid(int round_id, const SimulationResult& result, const Grid& grid);
+    bool maybeSaveGrid(int width, int height, double p, const SimulationResult& result, const Grid& grid);
 
     /**
-     * @brief Zamyka plik podsumowania i upewnia się, że dane zostały zapisane na dysku.
+     * @brief Bezpośredni zapis pełnej siatki do pliku.
+     */
+    bool saveGrid(int width, int height, double p, int round_id, const SimulationResult& result, const Grid& grid);
+
+    /**
+     * @brief Zamyka i spłukuje pliki wyjściowe.
      */
     void close();
 
 private:
     const Config& config_;
-    std::ofstream summaryFile_;
-    bool savedFirstSuccess_ = false;
-    bool savedFirstFailure_ = false;
-    int savedGridCount_ = 0;
+    std::ofstream detailedFile_;
+    std::ofstream aggregatedFile_;
+    bool savedFirstSuccessForPoint_ = false;
+    bool savedFirstFailureForPoint_ = false;
+    int totalSavedGrids_ = 0;
 };
 
 #endif // OUTPUT_MANAGER_H
