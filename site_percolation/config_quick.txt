@@ -1,14 +1,12 @@
-# Szybka konfiguracja testowa
+# Szybka konfiguracja testowa z zakresem parametrow
 width = 50
 height = 50
-probability_p = 0.60
+probability_p = 0.50 : 0.70 : 0.05
 num_rounds = 100
 use_timestamp_dir = true
 output_base_dir = output_quick
-summary_filename = summary.csv
-grid_subfolder = grids
 save_all_grids = false
 save_first_success = true
 save_first_failure = true
-save_grid_interval = 25
+save_grid_interval = 0
 random_seed = 42
