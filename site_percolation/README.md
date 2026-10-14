@@ -118,29 +118,29 @@ make run_quick
 
 Przykładowy plik konfiguracyjny:
 ```ini
-# Wymiary siatki (kolumny x wiersze)
+# Wymiary siatki (pojedyncza wartosc lub zakres start : stop : krok)
 width = 100
 height = 100
+# Mozna tez zdefiniowac siatki kwadratowe L x L:
+# grid_size = 50 : 150 : 50
 
-# Prawdopodobienstwo obsadzenia komorki
-probability_p = 0.5927
+# Prawdopodobienstwo obsadzenia komorki (zakres do badania przejscia fazowego)
+probability_p = 0.40 : 0.80 : 0.05
 
-# Liczba rund Monte Carlo
-num_rounds = 1000
+# Liczba rund Monte Carlo dla KAZDEGO punktu pomiarowego
+num_rounds = 500
 
 # 4. Zarzadzanie folderami wyjsciowymi
 # use_timestamp_dir: czy tworzyc unikalny folder output_<data> (np. output_2026-10-13_21-15-30)
 # zapobiega to nadpisywaniu wynikow z poprzednich uruchomien
 use_timestamp_dir = true
 output_base_dir = output
-summary_filename = summary.csv
-grid_subfolder = grids
 
 # 5. Flagi zapisu pelnych siatek
 save_all_grids = false
 save_first_success = true
 save_first_failure = true
-save_grid_interval = 200
+save_grid_interval = 0
 
 # 6. Ziarno losowosci (0 = losowe sprzetowe)
 random_seed = 0
@@ -150,42 +150,32 @@ random_seed = 0
 
 ## 6. Format i Struktura Danych Wyjściowych
 
-Każde uruchomienie programu generuje niezależny katalog z datą i godziną: `output_<YYYY-MM-DD_HH-MM-SS>` (np. `output_2026-10-13_21-15-30`), dzięki czemu kolejne symulacje nie nadpisują wcześniejszych wyników. Dodatkowo tworzony jest plik `latest_run.txt` (oraz dowiązanie symboliczne `output_latest`) wskazujący ostatni wykonany eksperyment.
+Każde uruchomienie programu generuje niezależny katalog z datą i godziną: `output_<YYYY-MM-DD_HH-MM-SS>`, zawierający:
 
-Struktura folderu uruchomienia:
 ```
 output_2026-10-13_21-15-30/
-├── summary.csv          # Plik z danymi z kazdej rundy Monte Carlo
-├── config_used.txt      # Kopia parametrow uzytych w tym konkretnym uruchomieniu
-├── grids/               # Selektywne zrzuty pelnych macierzy
-│   ├── grid_round_1.txt
-│   └── grid_round_25.txt
-└── plots/               # Wykresy i mapy (generowane przez visualize.py)
+├── percolation_summary.csv # Zagregowane punkty pomiarowe (krzywa P(p), bledy, srednie czasy)
+├── summary.csv             # Szczegolowe wyniki ze wszystkich poszczegolnych rund
+├── config_used.txt         # Kopia parametrow uzytych w tym konkretnym uruchomieniu
+├── grids/                  # Selektywne zrzuty siatek (np. grid_W100_H100_p0.5500_round_1.txt)
+└── plots/                  # Wykresy wygenerowane przez visualize.py
 ```
 
-### `summary.csv`
-Plik z podsumowaniem każdej rundy, idealny do analizy statystycznej w Pythonie / Pandas / R:
+### `percolation_summary.csv` (Plik Makro – Krzywa Perkolacji)
+Gotowa tabela punktów pomiarowych do natychmiastowego wykreślenia krzywej przejścia fazowego:
 ```csv
-Round_ID,Success,Spread_Time,Burned_Trees
-1,1,142,3241
-2,0,45,213
-...
+Width,Height,Probability_p,Rounds,Percolation_Probability,Std_Error,Avg_Spread_Time,Avg_Spread_Time_Succ,Avg_Spread_Time_Fail,Avg_Burned_Trees,Avg_Burned_Fraction
+100,100,0.4000,500,0.00000,0.00000,14.20,0.00,14.20,52.1,0.0052
+100,100,0.5500,500,0.12400,0.01474,96.40,118.20,93.30,1420.5,0.1421
+100,100,0.6000,500,0.58200,0.02206,145.80,152.10,137.00,3412.0,0.3412
+100,100,0.8000,500,1.00000,0.00000,98.10,98.10,0.00,7910.4,0.7910
 ```
 
-### `grid_round_X.txt`
-Plik ze zrzutem pełnej planszy z metadanymi w nagłówku:
-```
-# Round_ID: 1
-# Success: 1
-# Spread_Time: 142
-# Percolation_Time: 89
-# Burned_Trees: 3241
-# Total_Trees: 5930
-# Width: 100
-# Height: 100
-# Probability_p: 0.5927
-1 1 0 1 0 ...
-2 1 2 0 0 ...
+### `summary.csv` (Plik Mikro – Szczegóły Każdej Rundy)
+```csv
+Width,Height,Probability_p,Round_ID,Success,Spread_Time,Burned_Trees
+100,100,0.4000,1,0,12,45
+100,100,0.4000,2,0,18,78
 ...
 ```
 
@@ -193,23 +183,23 @@ Plik ze zrzutem pełnej planszy z metadanymi w nagłówku:
 
 ## 7. Wizualizacja Wyników (Python)
 
-Do projektu dołączony jest inteligentny skrypt `visualize.py`, który automatycznie wyszukuje najnowsze dane i pliki siatek:
+Skrypt `visualize.py` automatycznie wykrywa serie pomiarowe (zakresy wartości) i generuje:
+1. **`percolation_curve_P_vs_p.png`**: Sigmoidalna krzywa przejścia fazowego $P(p)$ ze słupkami błędów standardowych oraz teoretycznym progiem krytycznym $p_c \approx 0.592746$. Przy wielu rozmiarach $L$ krzywe przecinają się w punkcie krytycznym (*finite-size scaling*).
+2. **`spread_time_vs_p.png`**: Wykres średniego czasu trwania pożaru pokazujący zjawisko spowolnienia krytycznego (ostre maksimum w pobliżu $p_c$).
+3. **`burned_fraction_vs_p.png`**: Wykres średniego ułamka spalonych komórek w funkcji $p$ (wzrost masy klastra perkolacyjnego).
+4. **`sweep_dashboard.png`**: Zestawienie 3 powyższych wykresów na jednym wspólnym panelu.
+5. **Mapy siatek**: Wizualizacja frontów ognia w plikach `.png`.
 
 ```bash
-# Instalacja zaleznosci (jesli potrzebne):
+# Instalacja bibliotek (jesli potrzebne):
 pip install matplotlib numpy
 
-# 1. Automatyczna wizualizacja wszystkich danych z najnowszego uruchomienia:
+# 1. Automatyczne wygenerowanie wszystkich wykresow i krzywych dla ostatniego runa:
 python3 visualize.py --all
 
-# 2. Wizualizacja konkretnej siatki (skrypt sam znajdzie plik w najnowszym folderze runa):
+# 2. Wizualizacja konkretnej siatki:
 python3 visualize.py --grid 1
-# lub pelna sciezka:
-python3 visualize.py --grid output_2026-10-13_21-15-30/grids/grid_round_1.txt
 
-# 3. Wykresy statystyczne z pliku summary.csv:
-python3 visualize.py --summary
-
-# 4. Wizualizacja konkretnego, archiwalnego katalogu uruchomienia:
+# 3. Wizualizacja wybranego archiwalnego eksperymentu:
 python3 visualize.py --dir output_2026-10-13_21-15-30 --all
 ```
