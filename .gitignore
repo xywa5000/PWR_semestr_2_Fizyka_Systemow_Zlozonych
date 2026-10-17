@@ -4,9 +4,11 @@
 obj/
 *.exe
 percolation_sim
+bond_percolation_sim
 
 # Wyjscie symulacji
 site_percolation/output*/
+bond_percolation/output*/
 output*/
 latest_run.txt
 output_latest
