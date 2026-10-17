@@ -1,0 +1,33 @@
+# =====================================================================
+# Plik konfiguracyjny symulacji perkolacji krawedziowej (Bond Percolation)
+# Metoda The Burning Method (BFS)
+#
+# Teoretyczny prog perkolacji na sieci kwadratowej 2D wynosi dokladnie pc = 0.5.
+#
+# Obsluguje pojedyncze wartosci oraz zakresy w formacie:
+#   start : stop : krok   (lub start : krok : stop)
+# =====================================================================
+
+# 1. Wymiary siatki w wezlach (width = liczba kolumn, height = liczba wierszy)
+width = 100
+height = 100
+
+# 2. Prawdopodobienstwo wystapienia / otwarcia krawedzi (p)
+# Zakres od 0.35 do 0.65 z krokiem 0.05 bada pelne przejscie fazowe wokol pc = 0.5000
+probability_p = 0.35 : 0.65 : 0.05
+
+# 3. Liczba powtorzen Monte Carlo dla KAZDEGO punktu pomiarowego
+num_rounds = 500
+
+# 4. Zarzadzanie folderami wyjsciowymi
+use_timestamp_dir = true
+output_base_dir = output
+
+# 5. Flagi zapisu pelnych stanow sieci (wezly i krawedzie)
+save_all_grids = false
+save_first_success = true
+save_first_failure = true
+save_grid_interval = 0
+
+# 6. Ziarno losowosci generatora liczb pseudolosowych (0 = sprzetowe/losowe)
+random_seed = 0
