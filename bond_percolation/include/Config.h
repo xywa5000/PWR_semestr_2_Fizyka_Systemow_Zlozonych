@@ -26,10 +26,12 @@ struct ExperimentPoint {
  */
 class Config {
 public:
+    Config();
+
     // Reprezentacja lancuchowa parametrow
     std::string width_str = "100";
     std::string height_str = "100";
-    std::string probability_p_str = "0.30 : 0.70 : 0.05";
+    std::string probability_p_str = "0.35 : 0.65 : 0.05";
 
     // Wygenerowane listy wartosci
     std::vector<int> width_values = {100};
@@ -62,14 +64,29 @@ public:
     unsigned int random_seed = 0;
 
     /**
+     * @brief Inicjalizuje sciezki wyjsciowe dla biezacego uruchomienia.
+     */
+    void initializeRunPaths();
+
+    /**
      * @brief Wczytuje konfiguracje z podanego pliku INI/txt.
      */
     bool loadFromFile(const std::string& filename);
 
     /**
-     * @brief Waliduje poprawnosc parametrow (np. p w przedziale [0, 1]).
+     * @brief Waliduje poprawnosc parametrow ze szczegolowym komunikatem bledu.
+     */
+    bool validate(std::string& errorMessage) const;
+
+    /**
+     * @brief Prosta walidacja zwracajaca true/false.
      */
     bool validate() const;
+
+    /**
+     * @brief Sprawdza czy konfiguracja definiuje serie pomiarowa (sweep).
+     */
+    bool isSweep() const;
 
     /**
      * @brief Generuje kartezjanski zbior wszystkich punktow pomiarowych (sweep).
@@ -86,9 +103,12 @@ public:
      */
     bool setupOutputDirectories();
 
-private:
-    std::vector<double> parseRange(const std::string& str) const;
-    std::vector<int> parseIntRange(const std::string& str) const;
+    // Funkcje pomocnicze
+    static std::string generateTimestamp();
+    static std::string trim(const std::string& str);
+    static bool parseBool(const std::string& str);
+    static std::vector<double> parseDoubleRange(const std::string& str);
+    static std::vector<int> parseIntRange(const std::string& str);
 };
 
 #endif // CONFIG_H

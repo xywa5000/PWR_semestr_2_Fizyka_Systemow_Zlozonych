@@ -113,6 +113,11 @@ public:
     std::vector<NeighborInfo> getNeighbors(int r, int c) const;
 
     /**
+     * @brief Szybkie pobranie sasiadow polaczonych OTWARTA krawedzia bez alokacji pamieci.
+     */
+    void getVonNeumannOpenNeighbors(int r, int c, std::vector<NodeCoord>& outNeighbors) const;
+
+    /**
      * @brief Zwraca calkowita liczbe krawedzi w sieci kwadratowej z otwartymi brzegami:
      * total = height * (width - 1) + (height - 1) * width = 2*W*H - W - H.
      */
@@ -124,9 +129,19 @@ public:
     int getOpenBondsCount() const { return open_bonds_count_; }
 
     /**
+     * @brief Zwraca liczbe spalonych wezlow (state >= 1).
+     */
+    int countBurnedNodes() const;
+
+    /**
      * @brief Resetuje stany pozaru wezlow przed kolejna runda.
      */
     void resetNodeStates();
+
+    // Dostep do bezposrednich buforow (np. dla eksportu siatek)
+    const std::vector<int>& getNodes() const { return nodes_; }
+    const std::vector<int8_t>& getHBonds() const { return h_bonds_; }
+    const std::vector<int8_t>& getVBonds() const { return v_bonds_; }
 
 private:
     int width_;
