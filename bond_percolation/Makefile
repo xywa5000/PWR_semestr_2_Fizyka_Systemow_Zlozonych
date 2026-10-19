@@ -44,6 +44,14 @@ run_quick: $(TARGET)
 	@echo "[RUN] Uruchamianie szybkiego testu z config_quick.txt..."
 	./$(TARGET) config_quick.txt
 
+plot:
+	@echo "[PLOT] Generowanie wykresow i map sieci..."
+	python3 visualize.py
+
+plot_all:
+	@echo "[PLOT] Generowanie wszystkich wykresow i pelnej galerii siatek..."
+	python3 visualize.py --all
+
 clean:
 	@echo "[CLEAN] Usuwanie plikow obiektowych i programu..."
 	rm -rf $(OBJDIR) $(TARGET)
@@ -57,6 +65,8 @@ help:
 	@echo "  make            - Kompiluje projekt w trybie zoptymalizowanym (-O3)"
 	@echo "  make run        - Kompiluje i uruchamia z domyslnym config.txt"
 	@echo "  make run_quick  - Kompiluje i uruchamia z szybkim config_quick.txt"
+	@echo "  make plot       - Generuje wykresy analityczne dla najnowszego uruchomienia"
+	@echo "  make plot_all   - Generuje komplet wykresow i wszystkie mapy siatek"
 	@echo "  make debug      - Kompiluje z symbolami debugowania (-g -O0)"
 	@echo "  make clean      - Usuwa pliki .o i binarke"
 	@echo "  make distclean  - Usuwa pliki .o, binarke oraz wygenerowane katalogi output/"

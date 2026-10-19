@@ -122,13 +122,13 @@ make run_quick
   - Definicje interfejsów klasowych (`BondGrid`, `Config`, `Simulation`, `OutputManager`).
   - Pliki konfiguracyjne (`config.txt`, `config_quick.txt`) wokół $p_c = 0.50$.
   - Makefile i szkielet narzędzia wizualizacji.
-- [ ] **Etap 2: Implementacja struktur danych i generatora**
+- [x] **Etap 2: Implementacja struktur danych i generatora**
   - Inicjalizacja `BondGrid` rozkładem Bernoulliego dla krawędzi poziomych i pionowych.
-  - Implementacja szybkiego odpytywania o stan krawędzi i sąsiadów.
-- [ ] **Etap 3: Implementacja algorytmu The Burning Method dla krawędzi**
+  - Szybkie odpytywanie o stan krawędzi i sąsiadów (`getVonNeumannOpenNeighbors`).
+- [x] **Etap 3: Implementacja algorytmu The Burning Method dla krawędzi**
   - Kolejka frontu fali ognia (BFS).
   - Wykrywanie perkolacji ($r = H - 1$) i zbieranie metryk czasowych.
-- [ ] **Etap 4: Eksport danych i wizualizacja w Pythonie**
-  - Zapis formatu sieci krawędziowej do plików `.txt`.
+- [x] **Etap 4: Eksport danych i wizualizacja w Pythonie**
+  - Zapis formatu sieci krawędziowej z sekcjami `NODES`, `HORIZONTAL_BONDS`, `VERTICAL_BONDS` do plików `.txt`.
   - Wizualizacja geometrii sieci krawędziowej za pomocą `matplotlib.collections.LineCollection`.
-  - Wykresy $P(p)$, czasu propagacji i porównanie z analityczną wartością $p_c = 0.50$.
+  - Wykresy $P(p)$, czasu propagacji i porównanie ze ścisłą analityczną wartością $p_c = 0.50$.
