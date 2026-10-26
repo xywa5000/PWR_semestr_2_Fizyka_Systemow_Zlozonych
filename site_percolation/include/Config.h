@@ -6,6 +6,50 @@
 #include <iostream>
 
 /**
+ * @brief Typ siatki (liczba sąsiadów dla węzła wewnętrznego).
+ */
+enum class GridType {
+    HONEYCOMB  = 3,   ///< Siatka heksagonalna / plaster miodu (3 sąsiadów)
+    SQUARE     = 4,   ///< Siatka kwadratowa / von Neumann (4 sąsiadów, domyślnie)
+    TRIANGULAR = 6,   ///< Siatka trójkątna (6 sąsiadów)
+    MOORE      = 8    ///< Siatka kwadratowa z sąsiedztwem Moore'a (8 sąsiadów)
+};
+
+inline std::string gridTypeToString(GridType t) {
+    switch (t) {
+        case GridType::HONEYCOMB:  return "honeycomb (3 sąsiadów)";
+        case GridType::SQUARE:     return "square (4 sąsiadów)";
+        case GridType::TRIANGULAR: return "triangular (6 sąsiadów)";
+        case GridType::MOORE:      return "moore (8 sąsiadów)";
+        default:                   return "unknown";
+    }
+}
+
+inline std::string gridTypeToShortName(GridType t) {
+    switch (t) {
+        case GridType::HONEYCOMB:  return "honeycomb";
+        case GridType::SQUARE:     return "square";
+        case GridType::TRIANGULAR: return "triangular";
+        case GridType::MOORE:      return "moore";
+        default:                   return "square";
+    }
+}
+
+inline int gridTypeToNeighbors(GridType t) {
+    return static_cast<int>(t);
+}
+
+inline double getTheoreticalSitePc(GridType t) {
+    switch (t) {
+        case GridType::HONEYCOMB:  return 0.6962;
+        case GridType::SQUARE:     return 0.592746;
+        case GridType::TRIANGULAR: return 0.500000;
+        case GridType::MOORE:      return 0.407253;
+        default:                   return 0.592746;
+    }
+}
+
+/**
  * @brief Pojedynczy punkt w przestrzeni parametrów (kombinacja W, H, p).
  */
 struct ExperimentPoint {
@@ -21,6 +65,10 @@ struct ExperimentPoint {
  */
 class Config {
 public:
+    // Typ siatki
+    GridType grid_type = GridType::SQUARE;
+    std::string grid_type_str = "4";
+
     // Reprezentacja łańcuchowa parametrów (wartość lub "start : stop : krok")
     std::string width_str = "100";
     std::string height_str = "100";

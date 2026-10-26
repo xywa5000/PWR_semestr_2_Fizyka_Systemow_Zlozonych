@@ -56,14 +56,14 @@ SimulationResult Simulation::runRound(int round_id, Grid& grid, double probabili
 
     std::vector<CellCoord> nextFrontier;
     std::vector<CellCoord> neighbors;
-    neighbors.reserve(4);
+    neighbors.reserve(8);
 
     // 3. Rozprzestrzenianie się ognia (The Burning Method / BFS)
     while (!currentFrontier.empty()) {
         nextFrontier.clear();
 
         for (const auto& cell : currentFrontier) {
-            grid.getVonNeumannNeighbors(cell.r, cell.c, neighbors);
+            grid.getNeighbors(cell.r, cell.c, neighbors);
 
             for (const auto& nb : neighbors) {
                 if (grid.getCell(nb.r, nb.c) == CellState::HEALTHY_TREE) {

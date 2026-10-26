@@ -32,7 +32,7 @@ bool OutputManager::initialize() {
                       << config_.summary_file_path << std::endl;
             return false;
         }
-        detailedFile_ << "Width,Height,Probability_p,Round_ID,Success,Spread_Time,Burned_Trees\n";
+        detailedFile_ << "Width,Height,Grid_Type,Neighbors,Probability_p,Round_ID,Success,Spread_Time,Burned_Trees\n";
 
         // 2. Otwarcie pliku z zagregowaną krzywą perkolacji
         aggregatedFile_.open(config_.aggregated_file_path, std::ios::out | std::ios::trunc);
@@ -41,7 +41,7 @@ bool OutputManager::initialize() {
                       << config_.aggregated_file_path << std::endl;
             return false;
         }
-        aggregatedFile_ << "Width,Height,Probability_p,Rounds,Percolation_Probability,Std_Error,"
+        aggregatedFile_ << "Width,Height,Grid_Type,Neighbors,Probability_p,Rounds,Percolation_Probability,Std_Error,"
                         << "Avg_Spread_Time,Avg_Spread_Time_Succ,Avg_Spread_Time_Fail,"
                         << "Avg_Burned_Trees,Avg_Burned_Fraction\n";
 
@@ -78,6 +78,8 @@ void OutputManager::recordDetailedResult(int width, int height, double p, const 
     if (detailedFile_.is_open()) {
         detailedFile_ << width << ","
                       << height << ","
+                      << gridTypeToShortName(config_.grid_type) << ","
+                      << gridTypeToNeighbors(config_.grid_type) << ","
                       << std::fixed << std::setprecision(4) << p << ","
                       << result.round_id << ","
                       << (result.success ? 1 : 0) << ","
@@ -90,6 +92,8 @@ void OutputManager::recordAggregatedResult(const AggregatedResult& agg) {
     if (aggregatedFile_.is_open()) {
         aggregatedFile_ << agg.width << ","
                         << agg.height << ","
+                        << gridTypeToShortName(config_.grid_type) << ","
+                        << gridTypeToNeighbors(config_.grid_type) << ","
                         << std::fixed << std::setprecision(4) << agg.p << ","
                         << agg.total_rounds << ","
                         << std::setprecision(5) << agg.percolation_probability << ","
@@ -157,6 +161,8 @@ bool OutputManager::saveGrid(int width, int height, double p, int round_id, cons
         outFile << "# Width: " << width << "\n";
         outFile << "# Height: " << height << "\n";
         outFile << "# Probability_p: " << std::fixed << std::setprecision(4) << p << "\n";
+        outFile << "# Grid_Type: " << gridTypeToShortName(grid.getGridType()) << "\n";
+        outFile << "# Neighbors: " << gridTypeToNeighbors(grid.getGridType()) << "\n";
 
         // Zapis stanu komórek
         const int h = grid.getHeight();

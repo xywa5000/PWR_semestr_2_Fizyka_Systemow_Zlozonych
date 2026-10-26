@@ -1,8 +1,8 @@
 #include "Grid.h"
 #include <algorithm>
 
-Grid::Grid(int width, int height)
-    : width_(width), height_(height), cells_(width * height, CellState::EMPTY) {}
+Grid::Grid(int width, int height, GridType grid_type)
+    : width_(width), height_(height), grid_type_(grid_type), cells_(width * height, CellState::EMPTY) {}
 
 int Grid::initialize(double probability_p, std::mt19937& rng) {
     std::bernoulli_distribution dist(probability_p);
@@ -23,6 +23,64 @@ int Grid::initialize(double probability_p, std::mt19937& rng) {
     }
 
     return fireSources;
+}
+
+void Grid::getNeighbors(int r, int c, std::vector<CellCoord>& outNeighbors) const {
+    outNeighbors.clear();
+
+    // 1. Sąsiedzi poziomi (lewo, prawo) - obecni we wszystkich siatkach (3, 4, 6, 8)
+    if (c > 0) {
+        outNeighbors.push_back({r, c - 1});
+    }
+    if (c + 1 < width_) {
+        outNeighbors.push_back({r, c + 1});
+    }
+
+    // 2. Sąsiedzi pionowi
+    if (grid_type_ == GridType::HONEYCOMB) {
+        // Heksagonalna (brickwall): naprzemienne krawędzie pionowe
+        if ((r + c) % 2 == 0) {
+            if (r + 1 < height_) {
+                outNeighbors.push_back({r + 1, c});
+            }
+        } else {
+            if (r > 0) {
+                outNeighbors.push_back({r - 1, c});
+            }
+        }
+    } else {
+        // SQUARE, TRIANGULAR, MOORE: góra i dół
+        if (r > 0) {
+            outNeighbors.push_back({r - 1, c});
+        }
+        if (r + 1 < height_) {
+            outNeighbors.push_back({r + 1, c});
+        }
+    }
+
+    // 3. Sąsiedzi ukośni dla TRIANGULAR i MOORE
+    if (grid_type_ == GridType::TRIANGULAR || grid_type_ == GridType::MOORE) {
+        // Przekątna Down-Right: (r + 1, c + 1)
+        if (r + 1 < height_ && c + 1 < width_) {
+            outNeighbors.push_back({r + 1, c + 1});
+        }
+        // Przekątna Up-Left: (r - 1, c - 1)
+        if (r > 0 && c > 0) {
+            outNeighbors.push_back({r - 1, c - 1});
+        }
+    }
+
+    // 4. Druga para przekątnych dla MOORE (8 sąsiadów)
+    if (grid_type_ == GridType::MOORE) {
+        // Przekątna Down-Left: (r + 1, c - 1)
+        if (r + 1 < height_ && c > 0) {
+            outNeighbors.push_back({r + 1, c - 1});
+        }
+        // Przekątna Up-Right: (r - 1, c + 1)
+        if (r > 0 && c + 1 < width_) {
+            outNeighbors.push_back({r - 1, c + 1});
+        }
+    }
 }
 
 void Grid::getVonNeumannNeighbors(int r, int c, std::vector<CellCoord>& outNeighbors) const {

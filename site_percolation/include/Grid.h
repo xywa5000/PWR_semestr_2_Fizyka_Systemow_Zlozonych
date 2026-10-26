@@ -4,6 +4,7 @@
 #include <vector>
 #include <random>
 #include <utility>
+#include "Config.h"
 
 namespace CellState {
     constexpr int HEALTHY_TREE = -1;  ///< Zdrowe drzewo (nieobjęte pożarem)
@@ -26,11 +27,12 @@ struct CellCoord {
 class Grid {
 public:
     /**
-     * @brief Konstruktor tworzący siatkę o zadanych wymiarach.
+     * @brief Konstruktor tworzący siatkę o zadanych wymiarach i typie geometrii.
      * @param width Szerokość (liczba kolumn, n).
      * @param height Wysokość (liczba wierszy, m).
+     * @param grid_type Typ siatki (3 = honeycomb, 4 = square, 6 = triangular, 8 = moore).
      */
-    Grid(int width, int height);
+    Grid(int width, int height, GridType grid_type = GridType::SQUARE);
 
     /**
      * @brief Inicjalizuje stan siatki zgodnie z prawdopodobieństwem p oraz podpala górną krawędź.
@@ -74,8 +76,27 @@ public:
     }
 
     /**
-     * @brief Pobiera sąsiadów von Neumanna (góra, dół, lewo, prawo) dla zadanej komórki.
+     * @brief Zwraca aktualny typ geometrii siatki.
+     */
+    GridType getGridType() const { return grid_type_; }
+
+    /**
+     * @brief Ustawia typ geometrii siatki.
+     */
+    void setGridType(GridType t) { grid_type_ = t; }
+
+    /**
+     * @brief Pobiera sąsiadów dla zadanej komórki zgodnie z wybranym typem siatki (3, 4, 6 lub 8 sąsiadów).
      * Zwraca wyłącznie sąsiadów leżących wewnątrz siatki.
+     * @param r Wiersz komórki.
+     * @param c Kolumna komórki.
+     * @param outNeighbors Wektor wyjściowy, do którego dopisywane są współrzędne sąsiadów.
+     */
+    void getNeighbors(int r, int c, std::vector<CellCoord>& outNeighbors) const;
+
+    /**
+     * @brief Pobiera sąsiadów von Neumanna (góra, dół, lewo, prawo) dla zadanej komórki.
+     * Zwraca wyłącznie sąsiadów leżących wewnątrz siatki (dla kompatybilności wstecznej).
      * @param r Wiersz komórki.
      * @param c Kolumna komórki.
      * @param outNeighbors Wektor wyjściowy, do którego dopisywane są współrzędne sąsiadów.
@@ -110,6 +131,7 @@ public:
 private:
     int width_;
     int height_;
+    GridType grid_type_;
     std::vector<int> cells_;
 };
 
