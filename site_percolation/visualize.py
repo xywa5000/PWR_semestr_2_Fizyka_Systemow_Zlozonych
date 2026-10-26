@@ -17,6 +17,29 @@ import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.colors import Normalize
 
+THEORETICAL_PC_MAP = {
+    'honeycomb': 0.696200,
+    3: 0.696200,
+    'square': 0.592746,
+    4: 0.592746,
+    'triangular': 0.500000,
+    6: 0.500000,
+    'moore': 0.407253,
+    8: 0.407253,
+}
+
+def get_theoretical_pc(grid_type_val):
+    if grid_type_val is None:
+        return 0.592746
+    try:
+        if str(grid_type_val).isdigit():
+            z = int(grid_type_val)
+            if z in THEORETICAL_PC_MAP:
+                return THEORETICAL_PC_MAP[z]
+    except Exception:
+        pass
+    return THEORETICAL_PC_MAP.get(str(grid_type_val).lower(), 0.592746)
+
 THEORETICAL_PC = 0.592746
 
 def get_latest_output_dir():
@@ -170,12 +193,15 @@ def plot_grid(grid_path, output_img=None):
     fig, ax = plt.subplots(figsize=(8, 8))
     ax.imshow(rgb, interpolation='nearest', origin='upper')
     
+    grid_type = metadata.get('Grid_Type', 'square')
+    neighbors = metadata.get('Neighbors', '4')
+
     status_str = "SUKCES (Perkolacja)" if success else "PORAZKA (Brak polaczenia)"
     status_color = "darkgreen" if success else "crimson"
     
     perc_info = f" | Tura dotarcia: {percolation_time}" if success and percolation_time != '-' else ""
     ax.set_title(
-        f"Siatka {w}x{h} | Runda {round_id} (p = {p}) | {status_str}\n"
+        f"Siatka {w}x{h} ({grid_type}, z={neighbors}) | Runda {round_id} (p = {p}) | {status_str}\n"
         f"Czas pozaru: {spread_time} tur{perc_info} | Spalone drzewa: {burned} / {h*w}",
         fontsize=12, fontweight='bold', color=status_color
     )
@@ -219,6 +245,8 @@ def load_aggregated_summary(csv_path):
                 rows.append({
                     'width': int(r['Width']),
                     'height': int(r['Height']),
+                    'grid_type': r.get('Grid_Type', 'square'),
+                    'neighbors': int(r.get('Neighbors', 4)) if r.get('Neighbors') else 4,
                     'p': float(r['Probability_p']),
                     'rounds': int(r['Rounds']),
                     'prob': float(r['Percolation_Probability']),
@@ -242,6 +270,11 @@ def plot_parameter_sweep(rows, output_dir):
     4. Zbiorczy dashboard (3 panele)
     """
     os.makedirs(output_dir, exist_ok=True)
+
+    first_row = rows[0] if rows else {}
+    grid_type_name = first_row.get('grid_type', 'square')
+    neighbors_cnt = first_row.get('neighbors', 4)
+    theor_pc = get_theoretical_pc(grid_type_name)
 
     # Grupowanie wg wymiarow (Width, Height)
     groups = {}
@@ -267,11 +300,11 @@ def plot_parameter_sweep(rows, output_dir):
         plt.errorbar(p_vals, prob_vals, yerr=err_vals, fmt='-o', capsize=4, 
                      linewidth=2, markersize=5, label=label)
 
-    plt.axvline(x=THEORETICAL_PC, color='red', linestyle='--', linewidth=1.5, 
-                label=f'Prog krytyczny $p_c \\approx {THEORETICAL_PC:.4f}$')
+    plt.axvline(x=theor_pc, color='red', linestyle='--', linewidth=1.5, 
+                label=f'Próg krytyczny $p_c \\approx {theor_pc:.4f}$')
     plt.axhline(y=0.5, color='gray', linestyle=':', alpha=0.6)
     
-    plt.title("Krzywa Perkolacji Węzłów: $P(p)$ w funkcji prawdopodobieństwa $p$", 
+    plt.title(f"Krzywa Perkolacji Węzłów: $P(p)$ ({grid_type_name}, z={neighbors_cnt} sąsiadów)", 
               fontsize=13, fontweight='bold')
     plt.xlabel("Prawdopodobieństwo zajęcia komórki ($p$)", fontsize=11)
     plt.ylabel("Prawdopodobieństwo perkolacji $P(p)$", fontsize=11)
@@ -294,9 +327,9 @@ def plot_parameter_sweep(rows, output_dir):
         time_vals = [pt['avg_spread_time'] for pt in pt_list]
         plt.plot(p_vals, time_vals, '-s', linewidth=2, markersize=5, label=f"Siatka {w}x{h}")
 
-    plt.axvline(x=THEORETICAL_PC, color='red', linestyle='--', linewidth=1.5, 
-                label=f'Prog krytyczny $p_c \\approx {THEORETICAL_PC:.4f}$')
-    plt.title("Średni Czas Trwania Pożaru w funkcji $p$ (Spowolnienie Krytyczne)", 
+    plt.axvline(x=theor_pc, color='red', linestyle='--', linewidth=1.5, 
+                label=f'Próg krytyczny $p_c \\approx {theor_pc:.4f}$')
+    plt.title(f"Średni Czas Trwania Pożaru ({grid_type_name}, z={neighbors_cnt}) w funkcji $p$", 
               fontsize=13, fontweight='bold')
     plt.xlabel("Prawdopodobieństwo zajęcia komórki ($p$)", fontsize=11)
     plt.ylabel("Średni czas pożaru (liczba tur)", fontsize=11)
@@ -318,9 +351,9 @@ def plot_parameter_sweep(rows, output_dir):
         frac_vals = [pt['avg_burned_fraction'] * 100.0 for pt in pt_list]
         plt.plot(p_vals, frac_vals, '-^', linewidth=2, markersize=5, label=f"Siatka {w}x{h}")
 
-    plt.axvline(x=THEORETICAL_PC, color='red', linestyle='--', linewidth=1.5, 
-                label=f'Prog krytyczny $p_c \\approx {THEORETICAL_PC:.4f}$')
-    plt.title("Średni Ułamek Spalonych Drzew w funkcji $p$", 
+    plt.axvline(x=theor_pc, color='red', linestyle='--', linewidth=1.5, 
+                label=f'Próg krytyczny $p_c \\approx {theor_pc:.4f}$')
+    plt.title(f"Średni Ułamek Spalonych Drzew ({grid_type_name}, z={neighbors_cnt}) w funkcji $p$", 
               fontsize=13, fontweight='bold')
     plt.xlabel("Prawdopodobieństwo zajęcia komórki ($p$)", fontsize=11)
     plt.ylabel("Spalone drzewa [% całej siatki]", fontsize=11)
@@ -346,8 +379,8 @@ def plot_parameter_sweep(rows, output_dir):
         prob_vals = [pt['prob'] for pt in pt_list]
         err_vals = [pt['std_error'] for pt in pt_list]
         ax.errorbar(p_vals, prob_vals, yerr=err_vals, fmt='-o', capsize=3, label=f"{w}x{h}")
-    ax.axvline(x=THEORETICAL_PC, color='red', linestyle='--', label=f'$p_c \\approx {THEORETICAL_PC:.4f}$')
-    ax.set_title("Prawdopodobieństwo perkolacji $P(p)$", fontweight='bold')
+    ax.axvline(x=theor_pc, color='red', linestyle='--', label=f'$p_c \\approx {theor_pc:.4f}$')
+    ax.set_title(f"P(p) [{grid_type_name}, z={neighbors_cnt}]", fontweight='bold')
     ax.set_xlabel("p")
     ax.set_ylabel("P(p)")
     ax.set_ylim(-0.05, 1.05)
@@ -360,7 +393,7 @@ def plot_parameter_sweep(rows, output_dir):
         p_vals = [pt['p'] for pt in pt_list]
         time_vals = [pt['avg_spread_time'] for pt in pt_list]
         ax.plot(p_vals, time_vals, '-s', label=f"{w}x{h}")
-    ax.axvline(x=THEORETICAL_PC, color='red', linestyle='--', label=f'$p_c$')
+    ax.axvline(x=theor_pc, color='red', linestyle='--', label=f'$p_c \\approx {theor_pc:.4f}$')
     ax.set_title("Średni czas pożaru (tury)", fontweight='bold')
     ax.set_xlabel("p")
     ax.set_ylabel("Czas (tury)")
@@ -373,7 +406,7 @@ def plot_parameter_sweep(rows, output_dir):
         p_vals = [pt['p'] for pt in pt_list]
         frac_vals = [pt['avg_burned_fraction'] * 100.0 for pt in pt_list]
         ax.plot(p_vals, frac_vals, '-^', label=f"{w}x{h}")
-    ax.axvline(x=THEORETICAL_PC, color='red', linestyle='--', label=f'$p_c$')
+    ax.axvline(x=theor_pc, color='red', linestyle='--', label=f'$p_c \\approx {theor_pc:.4f}$')
     ax.set_title("Spalone drzewa [%]", fontweight='bold')
     ax.set_xlabel("p")
     ax.set_ylabel("[%]")
