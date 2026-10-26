@@ -10,3 +10,4 @@ save_first_success = true
 save_first_failure = true
 save_grid_interval = 0
 random_seed = 42
+grid_type = 4

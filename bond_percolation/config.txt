@@ -29,5 +29,12 @@ save_first_success = true
 save_first_failure = true
 save_grid_interval = 0
 
-# 6. Ziarno losowosci generatora liczb pseudolosowych (0 = sprzetowe/losowe)
+# 6. Typ siatki (geometria sasiedzstwa):
+#   honeycomb / 3  - siatka plastra miodu (3 sasiadow, pc_bond ~ 0.652704)
+#   square    / 4  - siatka kwadratowa, Von Neumann (4 sasiadow, pc_bond = 0.500000) [domyslna]
+#   triangular/ 6  - siatka trojkatna (6 sasiadow, pc_bond ~ 0.347296)
+#   moore     / 8  - sasiedztwo Moore'a (8 sasiadow, pc_bond ~ 0.252000)
+grid_type = 4
+
+# 7. Ziarno losowosci generatora liczb pseudolosowych (0 = sprzetowe/losowe)
 random_seed = 0
