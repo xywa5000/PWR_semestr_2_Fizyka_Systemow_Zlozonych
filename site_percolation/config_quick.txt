@@ -1,4 +1,5 @@
 # Szybka konfiguracja testowa z zakresem parametrow
+grid_type = 4
 width = 50
 height = 50
 probability_p = 0.50 : 0.70 : 0.05

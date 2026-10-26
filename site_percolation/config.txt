@@ -4,7 +4,15 @@
 #   start : stop : krok   (lub start : krok : stop)
 # =====================================================================
 
-# 1. Wymiary siatki
+# 1. Typ geometrii siatki (liczba sasiadow wezla)
+# Mozliwe wartosci:
+#   3 (lub honeycomb)  - siatka heksagonalna / plaster miodu (3 sasiadow, pc ~ 0.6962)
+#   4 (lub square)     - siatka kwadratowa / von Neumann (4 sasiadow, pc ~ 0.5927 - domyslnie)
+#   6 (lub triangular) - siatka trojkatna (6 sasiadow, pc = 0.5000)
+#   8 (lub moore)      - siatka kwadratowa z sasiedztwem Moore'a (8 sasiadow, pc ~ 0.4073)
+grid_type = 4
+
+# 2. Wymiary siatki
 # Mozna podac stala (np. 100) lub zakres (np. 50 : 150 : 50)
 width = 100
 height = 100
