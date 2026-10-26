@@ -4,23 +4,28 @@
 #include <vector>
 #include <random>
 #include <cstdint>
+#include "Config.h"
 
 /**
  * @file BondGrid.h
- * @brief Model dwuwymiarowej sieci kwadratowej dla perkolacji krawedziowej (Bond Percolation).
+ * @brief Model dwuwymiarowej sieci krawedziowej dla perkolacji krawedziowej (Bond Percolation).
  *
  * W perkolacji krawedziowej wszystkie wezly sieci sa stale obecne.
  * Stanowi losowemu podlegaja krawedzie (wiazania) laczace sasiednie wezly:
  * - Krawedz moze byc OTWARTA (przewodzaca / istniejaca) z prawdopodobienstwem p
  * - Krawedz moze byc ZAMKNIETA (brak wiazania) z prawdopodobienstwem 1 - p
  *
- * Teoretyczny prog perkolacji na sieci kwadratowej 2D wynosi dokladnie:
- *   p_c = 0.5 (rozwiazanie scisle, Sykes & Essam 1964)
+ * Wspierane geometrie siatek:
+ * - HONEYCOMB (3 sasiadow): pc = 1 - 2*sin(pi/18) ~ 0.652704 (analityczny)
+ * - SQUARE (4 sasiadow): pc = 0.500000 (analityczny, Sykes & Essam 1964)
+ * - TRIANGULAR (6 sasiadow): pc = 2*sin(pi/18) ~ 0.347296 (analityczny)
+ * - MOORE (8 sasiadow): pc ~ 0.252000
  */
 
 namespace BondState {
-    constexpr int8_t CLOSED = 0; ///< Krawedz zamknieta / brak wiazania (prawdopodobienstwo 1 - p)
-    constexpr int8_t OPEN   = 1; ///< Krawedz otwarta / wiazanie aktywne (prawdopodobienstwo p)
+    constexpr int8_t CLOSED   =  0; ///< Krawedz zamknieta / brak wiazania (prawdopodobienstwo 1 - p)
+    constexpr int8_t OPEN     =  1; ///< Krawedz otwarta / wiazanie aktywne (prawdopodobienstwo p)
+    constexpr int8_t INACTIVE = -1; ///< Krawedz nieistniejaca w danej geometrii (np. nieparzyste pionowe w honeycomb)
 }
 
 namespace NodeFireState {
@@ -52,15 +57,18 @@ struct NeighborInfo {
  * - Wezly: bufor width * height stanow pozaru (NodeFireState)
  * - Krawedzie poziome (H-bonds): bufor height * (width - 1) stanow (BondState)
  * - Krawedzie pionowe   (V-bonds): bufor (height - 1) * width stanow (BondState)
+ * - Krawedzie ukosne d1 (Down-Right): bufor (height - 1) * (width - 1) (dla TRIANGULAR i MOORE)
+ * - Krawedzie ukosne d2 (Down-Left) : bufor (height - 1) * (width - 1) (dla MOORE)
  */
 class BondGrid {
 public:
     /**
-     * @brief Konstruktor sieci o zadanych wymiarach wezlow.
+     * @brief Konstruktor sieci o zadanych wymiarach wezlow i typie siatki.
      * @param width Liczba wezlow w poziomie (kolumny).
      * @param height Liczba wezlow w pionie (wiersze).
+     * @param grid_type Typ siatki (HONEYCOMB, SQUARE, TRIANGULAR, MOORE).
      */
-    BondGrid(int width, int height);
+    BondGrid(int width, int height, GridType grid_type = GridType::SQUARE);
 
     /**
      * @brief Inicjalizuje stan krawedzi zgodnie z prawdopodobienstwem p oraz podpala wezly w r = 0.
@@ -79,6 +87,16 @@ public:
      * @brief Zwraca liczbe wierszy (wysokosc w wezlach).
      */
     int getHeight() const { return height_; }
+
+    /**
+     * @brief Zwraca typ siatki.
+     */
+    GridType getGridType() const { return grid_type_; }
+
+    /**
+     * @brief Ustawia typ siatki.
+     */
+    void setGridType(GridType t) { grid_type_ = t; }
 
     /**
      * @brief Sprawdza, czy wspolrzedne wezla (r, c) sa w granicach sieci.
@@ -108,18 +126,35 @@ public:
     int8_t getVerticalBond(int r, int c) const;
 
     /**
+     * @brief Sprawdza stan krawedzi ukosnej Down-Right miedzy (r, c) a (r + 1, c + 1).
+     */
+    int8_t getDiagonal1Bond(int r, int c) const;
+
+    /**
+     * @brief Sprawdza stan krawedzi ukosnej Down-Left miedzy (r, c) a (r + 1, c - 1).
+     * @param c_minus_1 Indeks kolumny pomniejszony o 1: c_minus_1 = c - 1.
+     */
+    int8_t getDiagonal2Bond(int r, int c_minus_1) const;
+
+    /**
      * @brief Zwraca liste sasiadow wezla (r, c) wraz z informacja o stanie laczacej krawedzi.
      */
     std::vector<NeighborInfo> getNeighbors(int r, int c) const;
 
     /**
-     * @brief Szybkie pobranie sasiadow polaczonych OTWARTA krawedzia bez alokacji pamieci.
+     * @brief Pobranie sasiadow polaczonych OTWARTA krawedzia dla wybranego typu siatki.
      */
-    void getVonNeumannOpenNeighbors(int r, int c, std::vector<NodeCoord>& outNeighbors) const;
+    void getOpenNeighbors(int r, int c, std::vector<NodeCoord>& outNeighbors) const;
 
     /**
-     * @brief Zwraca calkowita liczbe krawedzi w sieci kwadratowej z otwartymi brzegami:
-     * total = height * (width - 1) + (height - 1) * width = 2*W*H - W - H.
+     * @brief Kompatybilny alias dla getOpenNeighbors.
+     */
+    void getVonNeumannOpenNeighbors(int r, int c, std::vector<NodeCoord>& outNeighbors) const {
+        getOpenNeighbors(r, c, outNeighbors);
+    }
+
+    /**
+     * @brief Zwraca calkowita liczbe istniejacych krawedzi w sieci dla biezacego typu.
      */
     int getTotalBondsCount() const;
 
@@ -142,10 +177,13 @@ public:
     const std::vector<int>& getNodes() const { return nodes_; }
     const std::vector<int8_t>& getHBonds() const { return h_bonds_; }
     const std::vector<int8_t>& getVBonds() const { return v_bonds_; }
+    const std::vector<int8_t>& getD1Bonds() const { return d1_bonds_; }
+    const std::vector<int8_t>& getD2Bonds() const { return d2_bonds_; }
 
 private:
     int width_;
     int height_;
+    GridType grid_type_;
     int open_bonds_count_;
 
     // Stany pozaru wezlow (rozmiar width * height)
@@ -157,10 +195,18 @@ private:
     // Krawedzie pionowe (rozmiar (height - 1) * width)
     std::vector<int8_t> v_bonds_;
 
+    // Krawedzie ukosne d1 (Down-Right): (height - 1) * (width - 1)
+    std::vector<int8_t> d1_bonds_;
+
+    // Krawedzie ukosne d2 (Down-Left): (height - 1) * (width - 1)
+    std::vector<int8_t> d2_bonds_;
+
     // Pomocnicze funkcje indeksowania 1D
     inline int nodeIndex(int r, int c) const { return r * width_ + c; }
     inline int hBondIndex(int r, int c) const { return r * (width_ - 1) + c; }
     inline int vBondIndex(int r, int c) const { return r * width_ + c; }
+    inline int d1Index(int r, int c) const { return r * (width_ - 1) + c; }
+    inline int d2Index(int r, int c_minus_1) const { return r * (width_ - 1) + c_minus_1; }
 };
 
 #endif // BOND_GRID_H

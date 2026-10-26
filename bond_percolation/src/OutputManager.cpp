@@ -32,7 +32,7 @@ bool OutputManager::initialize() {
                       << config_.summary_file_path << std::endl;
             return false;
         }
-        detailedFile_ << "Width,Height,Probability_p,Round_ID,Success,Spread_Time,Percolation_Time,"
+        detailedFile_ << "Width,Height,Grid_Type,Neighbors,Probability_p,Round_ID,Success,Spread_Time,Percolation_Time,"
                       << "Burned_Nodes,Total_Nodes,Open_Bonds,Total_Bonds,Burned_Bonds\n";
 
         // 2. Otwarcie pliku z zagregowana krzywa perkolacji
@@ -42,7 +42,7 @@ bool OutputManager::initialize() {
                       << config_.aggregated_file_path << std::endl;
             return false;
         }
-        aggregatedFile_ << "Width,Height,Probability_p,Rounds,Percolation_Probability,Std_Error,"
+        aggregatedFile_ << "Width,Height,Grid_Type,Neighbors,Probability_p,Rounds,Percolation_Probability,Std_Error,"
                         << "Avg_Spread_Time,Avg_Spread_Time_Succ,Avg_Spread_Time_Fail,"
                         << "Avg_Burned_Nodes,Avg_Burned_Fraction,Avg_Open_Bonds,Avg_Burned_Bonds\n";
 
@@ -79,6 +79,8 @@ void OutputManager::recordDetailedResult(int width, int height, double p, const 
     if (detailedFile_.is_open()) {
         detailedFile_ << width << ","
                       << height << ","
+                      << config_.grid_type_str << ","
+                      << gridTypeToNeighbors(config_.grid_type) << ","
                       << std::fixed << std::setprecision(4) << p << ","
                       << result.round_id << ","
                       << (result.success ? 1 : 0) << ","
@@ -96,6 +98,8 @@ void OutputManager::recordAggregatedResult(const AggregatedResult& agg) {
     if (aggregatedFile_.is_open()) {
         aggregatedFile_ << agg.width << ","
                         << agg.height << ","
+                        << config_.grid_type_str << ","
+                        << gridTypeToNeighbors(config_.grid_type) << ","
                         << std::fixed << std::setprecision(4) << agg.p << ","
                         << agg.total_rounds << ","
                         << std::setprecision(5) << agg.percolation_probability << ","
@@ -168,6 +172,8 @@ bool OutputManager::saveBondGrid(int width, int height, double p, int round_id, 
         outFile << "# Width: " << width << "\n";
         outFile << "# Height: " << height << "\n";
         outFile << "# Probability_p: " << std::fixed << std::setprecision(4) << p << "\n";
+        outFile << "# Grid_Type: " << config_.grid_type_str << "\n";
+        outFile << "# Neighbors: " << gridTypeToNeighbors(config_.grid_type) << "\n";
 
         const int h = grid.getHeight();
         const int w = grid.getWidth();
@@ -200,6 +206,32 @@ bool OutputManager::saveBondGrid(int width, int height, double p, int round_id, 
         }
         if (h <= 1) {
             outFile << "\n";
+        }
+
+        // 5. Sekcja krawedzi ukosnych d1 (Down-Right)
+        if (config_.grid_type == GridType::TRIANGULAR || config_.grid_type == GridType::MOORE) {
+            outFile << "# SECTION: DIAGONAL1_BONDS\n";
+            for (int r = 0; r < h - 1; ++r) {
+                for (int c = 0; c < w - 1; ++c) {
+                    outFile << static_cast<int>(grid.getDiagonal1Bond(r, c)) << (c + 2 < w ? " " : "\n");
+                }
+            }
+            if (h <= 1 || w <= 1) {
+                outFile << "\n";
+            }
+        }
+
+        // 6. Sekcja krawedzi ukosnych d2 (Down-Left)
+        if (config_.grid_type == GridType::MOORE) {
+            outFile << "# SECTION: DIAGONAL2_BONDS\n";
+            for (int r = 0; r < h - 1; ++r) {
+                for (int c = 0; c < w - 1; ++c) {
+                    outFile << static_cast<int>(grid.getDiagonal2Bond(r, c)) << (c + 2 < w ? " " : "\n");
+                }
+            }
+            if (h <= 1 || w <= 1) {
+                outFile << "\n";
+            }
         }
 
         totalSavedGrids_++;

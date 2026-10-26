@@ -78,7 +78,7 @@ int main(int argc, char* argv[]) {
         const auto& pt = points[pIdx];
         outputManager.resetPointGridFlags();
 
-        BondGrid grid(pt.width, pt.height);
+        BondGrid grid(pt.width, pt.height, config.grid_type);
 
         long long pointSuccesses = 0;
         long long pointSpreadTime = 0;

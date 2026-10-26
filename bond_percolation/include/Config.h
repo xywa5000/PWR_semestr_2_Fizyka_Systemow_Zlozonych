@@ -11,6 +11,50 @@
  */
 
 /**
+ * @brief Typ siatki (liczba sąsiadów węzła / koordynacja w sieci 2D).
+ */
+enum class GridType {
+    HONEYCOMB  = 3,   ///< Siatka heksagonalna / plaster miodu (3 sąsiadów, pc = 1 - 2*sin(pi/18) ~ 0.6527)
+    SQUARE     = 4,   ///< Siatka kwadratowa (4 sąsiadów, pc = 0.5000, domyślnie)
+    TRIANGULAR = 6,   ///< Siatka trójkątna (6 sąsiadów, pc = 2*sin(pi/18) ~ 0.3473)
+    MOORE      = 8    ///< Siatka kwadratowa z sąsiedztwem Moore'a (8 sąsiadów, pc ~ 0.252)
+};
+
+inline std::string gridTypeToString(GridType t) {
+    switch (t) {
+        case GridType::HONEYCOMB:  return "honeycomb (3 sąsiadów)";
+        case GridType::SQUARE:     return "square (4 sąsiadów)";
+        case GridType::TRIANGULAR: return "triangular (6 sąsiadów)";
+        case GridType::MOORE:      return "moore (8 sąsiadów)";
+        default:                   return "unknown";
+    }
+}
+
+inline std::string gridTypeToShortName(GridType t) {
+    switch (t) {
+        case GridType::HONEYCOMB:  return "honeycomb";
+        case GridType::SQUARE:     return "square";
+        case GridType::TRIANGULAR: return "triangular";
+        case GridType::MOORE:      return "moore";
+        default:                   return "square";
+    }
+}
+
+inline int gridTypeToNeighbors(GridType t) {
+    return static_cast<int>(t);
+}
+
+inline double getTheoreticalBondPc(GridType t) {
+    switch (t) {
+        case GridType::HONEYCOMB:  return 0.652704; // 1 - 2*sin(pi/18)
+        case GridType::SQUARE:     return 0.500000; // 0.5 exact
+        case GridType::TRIANGULAR: return 0.347296; // 2*sin(pi/18)
+        case GridType::MOORE:      return 0.252000; // approx
+        default:                   return 0.500000;
+    }
+}
+
+/**
  * @brief Pojedynczy punkt w przestrzeni parametrow (kombinacja W, H, p).
  */
 struct ExperimentPoint {
@@ -27,6 +71,10 @@ struct ExperimentPoint {
 class Config {
 public:
     Config();
+
+    // Typ siatki
+    GridType grid_type = GridType::SQUARE;
+    std::string grid_type_str = "4";
 
     // Reprezentacja lancuchowa parametrow
     std::string width_str = "100";

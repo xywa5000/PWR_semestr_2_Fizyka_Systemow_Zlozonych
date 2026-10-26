@@ -231,7 +231,27 @@ bool Config::loadFromFile(const std::string& filepath) {
         std::string val = trim(line.substr(eqPos + 1));
 
         try {
-            if (key == "grid_size" || key == "size" || key == "L") {
+            if (key == "grid_type" || key == "grid" || key == "lattice" || key == "lattice_type" || 
+                key == "neighbors" || key == "neighborhood" || key == "coordination_number") {
+                grid_type_str = val;
+                std::string lowerVal = val;
+                std::transform(lowerVal.begin(), lowerVal.end(), lowerVal.begin(), [](unsigned char c) {
+                    return std::tolower(c);
+                });
+                if (lowerVal == "3" || lowerVal == "honeycomb" || lowerVal == "hexagonal" || lowerVal == "hex") {
+                    grid_type = GridType::HONEYCOMB;
+                } else if (lowerVal == "4" || lowerVal == "square" || lowerVal == "von_neumann" || lowerVal == "neumann") {
+                    grid_type = GridType::SQUARE;
+                } else if (lowerVal == "6" || lowerVal == "triangular" || lowerVal == "triangle" || lowerVal == "tri") {
+                    grid_type = GridType::TRIANGULAR;
+                } else if (lowerVal == "8" || lowerVal == "moore" || lowerVal == "8_neighbors" || lowerVal == "eight") {
+                    grid_type = GridType::MOORE;
+                } else {
+                    std::cerr << "[Config] Ostrzezenie: Nieznany typ siatki: \"" << val 
+                              << "\", przyjmuje domyslna siatke kwadratowa (4 sasiadow).\n";
+                    grid_type = GridType::SQUARE;
+                }
+            } else if (key == "grid_size" || key == "size" || key == "L") {
                 width_str = val;
                 height_str = val;
                 width_values = parseIntRange(val);
@@ -375,6 +395,9 @@ void Config::print(std::ostream& os) const {
     os << "====================================================\n";
     os << "      PARAMETRY SYMULACJI PERKOLACJI KRAWEDZIOWEJ   \n";
     os << "====================================================\n";
+    os << " Typ siatki (grid_type)    : " << gridTypeToString(grid_type) 
+       << " [z = " << gridTypeToNeighbors(grid_type) << " sasiadow]\n";
+    os << " Teoretyczny prog pc (bond): " << std::fixed << std::setprecision(6) << getTheoreticalBondPc(grid_type) << "\n";
     os << " Zakres szerokosci (W)     : " << width_str 
        << " -> [" << width_values.size() << " wartosci]\n";
     os << " Zakres wysokosci (H)      : " << height_str 
@@ -385,7 +408,6 @@ void Config::print(std::ostream& os) const {
     os << " Liczba punktow pomiaru    : " << points.size() << "\n";
     os << " Liczba rund na punkt      : " << num_rounds << "\n";
     os << " Laczna liczba symulacji   : " << (points.size() * num_rounds) << "\n";
-    os << " Teoretyczny prog pc       : 0.500000 (scisly analityczny)\n";
     os << " Ziarno RNG (random_seed)  : " << (random_seed == 0 ? "losowe (hardware/dev)" : std::to_string(random_seed)) << "\n";
     os << " Katalog uruchomienia (Run): " << run_output_dir << "\n";
     os << " Plik szczegolowy (CSV)    : " << summary_file_path << "\n";

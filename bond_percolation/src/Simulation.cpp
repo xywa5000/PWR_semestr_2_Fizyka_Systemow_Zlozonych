@@ -49,14 +49,14 @@ SimulationResult Simulation::runRound(int round_id, BondGrid& grid, double proba
 
     std::vector<NodeCoord> nextFrontier;
     std::vector<NodeCoord> neighbors;
-    neighbors.reserve(4);
+    neighbors.reserve(8);
 
     // 3. Rozprzestrzenianie sie fali ognia (BFS wzdluz otwartych krawedzi)
     while (!currentFrontier.empty()) {
         nextFrontier.clear();
 
         for (const auto& u : currentFrontier) {
-            grid.getVonNeumannOpenNeighbors(u.r, u.c, neighbors);
+            grid.getOpenNeighbors(u.r, u.c, neighbors);
 
             for (const auto& nb : neighbors) {
                 if (grid.getNodeState(nb.r, nb.c) == NodeFireState::UNBURNED) {
