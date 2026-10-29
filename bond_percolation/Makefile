@@ -19,7 +19,7 @@ OBJS     := $(patsubst $(SRCDIR)/%.cpp, $(OBJDIR)/%.o, $(SRCS))
 TARGET   := bond_percolation_sim
 
 # Cele pomocnicze
-.PHONY: all clean distclean run run_quick debug help
+.PHONY: all clean distclean run run_quick plot plot_all debug help
 
 all: $(TARGET)
 
