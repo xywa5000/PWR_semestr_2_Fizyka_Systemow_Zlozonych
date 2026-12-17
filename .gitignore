@@ -5,13 +5,19 @@ obj/
 *.exe
 percolation_sim
 bond_percolation_sim
+traffic_percolation_sim
 
 # Wyjscie symulacji
 site_percolation/output*/
 bond_percolation/output*/
+traffic_network_percolation/output*/
 output*/
 latest_run.txt
 output_latest
+
+# Duze pliki wejsciowe symulacji ruchu (zachowujemy .gitkeep)
+traffic_network_percolation/data/*.csv
+traffic_network_percolation/data/*.json
 
 # Srodowiska i edytory
 .vscode/
