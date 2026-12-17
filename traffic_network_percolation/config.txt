@@ -1,0 +1,35 @@
+# Konfiguracja symulacji perkolacji sieci drogowej (Traffic Network Percolation)
+
+# Sciezki do plikow wejsciowych (wzgledem katalogu traffic_network_percolation/)
+network_json_path = data/wroclaw_simulation_network.json
+metrics_csv_path = data/edge_metrics.csv
+
+# Wybor predkosci maksymalnej odniesienia v_max:
+#   percentile95  - 95. percentyl predkosci z danych ruchu (zgodnie z Li et al. 2015)
+#   speed_limit   - dopuszczalna predkosc speed_limit_kmh z pliku sieci JSON
+vmax_mode = percentile95
+
+# Krok parametru progowego q in [0.0, 1.0]
+dq = 0.01
+
+# Odfiltrowanie wirtualnych krawedzi 'connector' (centroidow) -> pozostaje 5043 realnych drog
+exclude_connectors = true
+
+# Przycinanie r_ij > 1.0 (mozliwe przy 95. percentylu) do przedzialu [0.0, 1.0]
+clamp_r_to_one = true
+
+# Obsluga wierszy z exited_vehicles == 0 (mean_travel_time_sec == 0):
+# Jesli stosunek zajetosci do pojemnosci >= jam_density_threshold -> zator (r_ij = 0.0), w przeciwnym razie r_ij = 1.0
+jam_density_threshold = 0.35
+vehicle_length_m = 7.0
+
+# Minimalny udzial SGCC(q_c) w spadku/wzroscie GCC kwalifikujacy krawedz jako waskie gardlo
+bottleneck_min_ratio = 0.5
+
+# Limit analizowanych przedzialow czasowych (-1 = wszystkie 330 okien czasowych)
+max_timestamps = -1
+
+# Zarzadzanie plikami wyjsciowymi
+output_base_dir = output
+use_timestamp_dir = true
+save_phase_transitions = true

@@ -1,0 +1,14 @@
+# Szybka konfiguracja testowa (pierwsze 30 okien czasowych, wiekszy krok dq)
+network_json_path = data/wroclaw_simulation_network.json
+metrics_csv_path = data/edge_metrics.csv
+vmax_mode = percentile95
+dq = 0.02
+exclude_connectors = true
+clamp_r_to_one = true
+jam_density_threshold = 0.35
+vehicle_length_m = 7.0
+bottleneck_min_ratio = 0.5
+max_timestamps = 30
+output_base_dir = output_quick
+use_timestamp_dir = true
+save_phase_transitions = true
