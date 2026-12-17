@@ -1,20 +1,24 @@
 #!/usr/bin/env python3
 """
 Skrypt wizualizacji wynikow perkolacji w dynamicznej sieci ruchu drogowego Wroclawia.
-Generuje wykresy analogiczne do publikacji Li et al. (PNAS 2015):
-  1. qc_evolution.png                 - Ewolucja progu krytycznego q_c(t) w czasie (Fig. 2E)
-  2. phase_transitions.png            - Krzywe przejscia fazowego GCC(q) i SGCC(q) (Fig. 2D)
-  3. bottlenecks_zipf_and_top.png     - Rozklad Zipfa i ranking Top 15 waskich gardel (Fig. 3D/4B)
-  4. bottlenecks_temporal_evolution.png - Ewolucja aktywnosci waskich gardel w czasie (Fig. 4)
-  5. wroclaw_bottlenecks_map.png      - Mapa przestrzenna sieci Wroclawia z waskimi gardlami
-  6. qc_comparison_vmax.png           - (Opcjonalnie) Porownanie trybow percentile95 vs speed_limit
+Kazdy wykres zapisywany jest jako osobny plik PNG w podkatalogu plots/ danego uruchomienia
+(np. output/percentile95_YYYY-MM-DD_HH-MM-SS/plots/):
+  1. qc_evolution.png                    - Przebieg progu krytycznego q_c(t)
+  2. mean_r_ij_evolution.png             - Srednia predkosc wzgledna <r_ij(t)>
+  3. clusters_at_qc_evolution.png        - Rozmiary GCC i SGCC w punkcie krytycznym q_c
+  4. congested_edges_evolution.png       - Liczba drog przeciazonych (r_ij < 0.5)
+  5. phase_transition_t<N>min.png        - Osobne krzywe przejscia fazowego GCC(q)/SGCC(q)
+  6. bottlenecks_zipf.png                - Rozklad Zipfa czestosci waskich gardel
+  7. bottlenecks_top15.png               - Ranking Top 15 krytycznych waskich gardel
+  8. bottlenecks_temporal_evolution.png  - Mapa cieplna aktywnosci waskich gardel w czasie
+  9. wroclaw_bottlenecks_map.png         - Mapa przestrzenna sieci Wroclawia z waskimi gardlami
+ 10. qc_comparison_vmax.png              - (Opcjonalnie) Porownanie percentile95 vs speed_limit
 """
 
 import argparse
 import glob
 import json
 import os
-import sys
 from pathlib import Path
 
 import matplotlib
@@ -36,34 +40,52 @@ def resolve_run_dir(base_dir: Path, explicit_dir: str | None) -> Path:
 
     latest_file = base_dir / "latest_run.txt"
     if latest_file.exists():
-        rel = latest_file.read_text(encoding="utf-8").strip().splitlines()[0]
-        p = Path(rel)
-        if not p.is_absolute():
-            p = base_dir / p
-        if p.exists():
-            return p
+        lines = latest_file.read_text(encoding="utf-8").strip().splitlines()
+        if lines:
+            p = Path(lines[0])
+            if not p.is_absolute():
+                p = base_dir / p
+            if p.exists() and (p / "qc_timeseries.csv").exists():
+                return p
 
-    candidates = sorted(
-        [Path(d) for d in glob.glob(str(base_dir / "output_*")) if os.path.isdir(d)],
+    # Szukaj podkatalogow uruchomien wewnatrz output/
+    output_dir = base_dir / "output"
+    if output_dir.exists():
+        sub_runs = sorted(
+            [d for d in output_dir.iterdir() if d.is_dir() and (d / "qc_timeseries.csv").exists()],
+            key=lambda x: x.stat().st_mtime,
+            reverse=True,
+        )
+        if sub_runs:
+            return sub_runs[0]
+        if (output_dir / "qc_timeseries.csv").exists():
+            return output_dir
+
+    # Zgodnosc wsteczna ze starszymi katalogami output_*
+    legacy_candidates = sorted(
+        [Path(d) for d in glob.glob(str(base_dir / "output_*")) if os.path.isdir(d) and (Path(d) / "qc_timeseries.csv").exists()],
         key=lambda x: x.stat().st_mtime,
         reverse=True,
     )
-    if candidates:
-        return candidates[0]
+    if legacy_candidates:
+        return legacy_candidates[0]
 
-    default_out = base_dir / "output"
-    if default_out.exists():
-        return default_out
-
-    raise FileNotFoundError("Nie znaleziono zadnego katalogu wynikowego. Uruchom najpierw symulator C++.")
+    raise FileNotFoundError("Nie znaleziono zadnego katalogu wynikowego w output/. Uruchom najpierw symulator C++.")
 
 
 def find_latest_by_mode(base_dir: Path, mode_prefix: str) -> Path | None:
-    candidates = sorted(
-        [Path(d) for d in glob.glob(str(base_dir / f"output_{mode_prefix}_*")) if os.path.isdir(d)],
-        key=lambda x: x.stat().st_mtime,
-        reverse=True,
+    candidates = []
+    output_dir = base_dir / "output"
+    if output_dir.exists():
+        candidates.extend(
+            d for d in output_dir.glob(f"{mode_prefix}_*")
+            if d.is_dir() and (d / "qc_timeseries.csv").exists()
+        )
+    candidates.extend(
+        Path(d) for d in glob.glob(str(base_dir / f"output_{mode_prefix}_*"))
+        if os.path.isdir(d) and (Path(d) / "qc_timeseries.csv").exists()
     )
+    candidates.sort(key=lambda x: x.stat().st_mtime, reverse=True)
     return candidates[0] if candidates else None
 
 
@@ -80,52 +102,71 @@ def setup_style():
     })
 
 
-def plot_qc_evolution(qc_df: pd.DataFrame, plots_dir: Path, label: str):
-    t_min = qc_df["bucket_start_sec"] / 60.0
-
-    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(11, 7.2), sharex=True, gridspec_kw={"height_ratios": [1.4, 1.0]})
-
-    # Gorna os: q_c(t) + srednia kroczaca
-    ax1.plot(t_min, qc_df["q_c"], color="#1f77b4", alpha=0.45, linewidth=1.2, label="$q_c(t)$ (okna 1-min)")
-    roll = qc_df["q_c"].rolling(window=10, center=True, min_periods=1).mean()
-    ax1.plot(t_min, roll, color="#0b3c6d", linewidth=2.2, label="Średnia krocząca (10 min)")
-    ax1.set_ylabel("Próg krytyczny $q_c$", fontsize=11)
-    ax1.set_ylim(-0.03, 1.05)
-    ax1.set_title(f"Ewolucja progu perkolacji $q_c(t)$ w sieci drogowej Wrocławia [{label}]", fontsize=12, fontweight="bold")
-    ax1.legend(loc="upper right")
-
-    ax1_r = ax1.twinx()
-    ax1_r.spines["top"].set_visible(False)
-    ax1_r.plot(t_min, qc_df["mean_r_ij"], color="#2ca02c", linestyle="--", linewidth=1.6, alpha=0.85, label="Średnie $r_{ij}(t)$")
-    ax1_r.set_ylabel("Średnia prędkość względna $\\langle r_{ij} \\rangle$", color="#2ca02c", fontsize=10)
-    ax1_r.tick_params(axis="y", labelcolor="#2ca02c")
-    ax1_r.set_ylim(0.0, 1.05)
-
-    # Dolna os: GCC(q_c), SGCC(q_c) oraz liczba zakorkowanych krawedzi
-    ax2.plot(t_min, qc_df["gcc_at_qc"], color="#2b8cbe", linewidth=1.6, label="GCC przy $q_c$")
-    ax2.plot(t_min, qc_df["sgcc_at_qc"], color="#e6550d", linewidth=1.6, label="SGCC przy $q_c$")
-    ax2.set_xlabel("Czas symulacji $t$ [min]", fontsize=11)
-    ax2.set_ylabel("Rozmiar klastra [węzły]", fontsize=11)
-    ax2.legend(loc="upper left")
-
-    ax2_r = ax2.twinx()
-    ax2_r.spines["top"].set_visible(False)
-    ax2_r.fill_between(t_min, 0, qc_df["congested_edges_lt_0_5"], color="#d62728", alpha=0.14, label="Drogi z $r_{ij} < 0.5$")
-    ax2_r.set_ylabel("Liczba przeciążonych dróg ($r_{ij} < 0.5$)", color="#b22222", fontsize=10)
-    ax2_r.tick_params(axis="y", labelcolor="#b22222")
-
+def save_fig(fig: plt.Figure, out_path: Path):
     fig.tight_layout()
-    out_path = plots_dir / "qc_evolution.png"
     fig.savefig(out_path)
     plt.close(fig)
     print(f"[OK] Zapisano {out_path}")
+
+
+def plot_qc_evolution(qc_df: pd.DataFrame, out_dir: Path):
+    t_min = qc_df["bucket_start_sec"] / 60.0
+    roll = qc_df["q_c"].rolling(window=10, center=True, min_periods=1).mean()
+
+    fig, ax = plt.subplots(figsize=(10.5, 4.8))
+    ax.plot(t_min, qc_df["q_c"], color="#1f77b4", alpha=0.45, linewidth=1.2, label="$q_c(t)$ (okna 1-min)")
+    ax.plot(t_min, roll, color="#0b3c6d", linewidth=2.2, label="Średnia krocząca (10 min)")
+    ax.set_xlabel("Czas symulacji $t$ [min]", fontsize=11)
+    ax.set_ylabel("Próg krytyczny $q_c$", fontsize=11)
+    ax.set_ylim(-0.03, 1.05)
+    ax.set_title("Ewolucja progu perkolacji $q_c(t)$", fontsize=12, fontweight="bold")
+    ax.legend(loc="upper right")
+    save_fig(fig, out_dir / "qc_evolution.png")
+
+
+def plot_mean_r_ij_evolution(qc_df: pd.DataFrame, out_dir: Path):
+    t_min = qc_df["bucket_start_sec"] / 60.0
+
+    fig, ax = plt.subplots(figsize=(10.5, 4.5))
+    ax.plot(t_min, qc_df["mean_r_ij"], color="#2ca02c", linewidth=2.1, label="$\\langle r_{ij}(t) \\rangle$")
+    ax.set_xlabel("Czas symulacji $t$ [min]", fontsize=11)
+    ax.set_ylabel("Średnia prędkość względna $\\langle r_{ij} \\rangle$", fontsize=11)
+    ax.set_ylim(0.0, 1.05)
+    ax.set_title("Średnia prędkość względna w sieci w czasie", fontsize=12, fontweight="bold")
+    ax.legend(loc="lower left")
+    save_fig(fig, out_dir / "mean_r_ij_evolution.png")
+
+
+def plot_clusters_at_qc_evolution(qc_df: pd.DataFrame, out_dir: Path):
+    t_min = qc_df["bucket_start_sec"] / 60.0
+
+    fig, ax = plt.subplots(figsize=(10.5, 4.6))
+    ax.plot(t_min, qc_df["gcc_at_qc"], color="#2b8cbe", linewidth=1.7, label="GCC przy $q_c$")
+    ax.plot(t_min, qc_df["sgcc_at_qc"], color="#e6550d", linewidth=1.7, label="SGCC przy $q_c$")
+    ax.set_xlabel("Czas symulacji $t$ [min]", fontsize=11)
+    ax.set_ylabel("Rozmiar klastra [węzły]", fontsize=11)
+    ax.set_title("Rozmiary GCC i SGCC w punkcie krytycznym $q_c(t)$", fontsize=12, fontweight="bold")
+    ax.legend(loc="upper right")
+    save_fig(fig, out_dir / "clusters_at_qc_evolution.png")
+
+
+def plot_congested_edges_evolution(qc_df: pd.DataFrame, out_dir: Path):
+    t_min = qc_df["bucket_start_sec"] / 60.0
+
+    fig, ax = plt.subplots(figsize=(10.5, 4.5))
+    ax.fill_between(t_min, 0, qc_df["congested_edges_lt_0_5"], color="#d62728", alpha=0.22)
+    ax.plot(t_min, qc_df["congested_edges_lt_0_5"], color="#b22222", linewidth=1.9, label="Odcinki z $r_{ij} < 0.5$")
+    ax.set_xlabel("Czas symulacji $t$ [min]", fontsize=11)
+    ax.set_ylabel("Liczba przeciążonych odcinków", fontsize=11)
+    ax.set_title("Liczba przeciążonych dróg ($r_{ij} < 0.5$) w czasie", fontsize=12, fontweight="bold")
+    ax.legend(loc="upper left")
+    save_fig(fig, out_dir / "congested_edges_evolution.png")
 
 
 def plot_phase_transitions(phase_df: pd.DataFrame, qc_df: pd.DataFrame, plots_dir: Path):
     if phase_df is None or phase_df.empty:
         return
 
-    # Wybierz 3 reprezentatywne chwile: wczesna faza (ok. 45 min), przejscie (ok. 95 min), szczyt zatorow (ok. 220 min)
     available_t = sorted(qc_df["bucket_start_sec"].unique())
     targets_sec = [2700.0, 5700.0, 13200.0]
     chosen = []
@@ -134,52 +175,52 @@ def plot_phase_transitions(phase_df: pd.DataFrame, qc_df: pd.DataFrame, plots_di
         if nearest not in chosen:
             chosen.append(nearest)
 
-    fig, axes = plt.subplots(1, len(chosen), figsize=(5.2 * len(chosen), 4.4), sharey=True)
-    if len(chosen) == 1:
-        axes = [axes]
-
-    for ax, t_sec in zip(axes, chosen):
+    for t_sec in chosen:
         sub = phase_df[phase_df["bucket_start_sec"] == t_sec]
         qc_row = qc_df[qc_df["bucket_start_sec"] == t_sec].iloc[0]
         qc_val = qc_row["q_c"]
+        t_min_int = int(t_sec // 60)
 
+        fig, ax = plt.subplots(figsize=(7.2, 4.8))
         ax.plot(sub["q"], sub["gcc_size"], color="#1b9e77", linewidth=2.2, label="GCC ($G$)")
+        ax.set_xlabel("Próg prędkości względnej $q$", fontsize=11)
+        ax.set_ylabel("GCC [węzły]", color="#1b9e77", fontsize=11)
+        ax.tick_params(axis="y", labelcolor="#1b9e77")
+
         ax_r = ax.twinx()
         ax_r.spines["top"].set_visible(False)
-        ax_r.plot(sub["q"], sub["sgcc_size"], color="#d95f02", linewidth=2.0, linestyle="-", label="SGCC ($SG$)")
-        ax_r.set_ylabel("SGCC [węzły]", color="#d95f02")
+        ax_r.plot(sub["q"], sub["sgcc_size"], color="#d95f02", linewidth=2.0, label="SGCC ($SG$)")
+        ax_r.set_ylabel("SGCC [węzły]", color="#d95f02", fontsize=11)
         ax_r.tick_params(axis="y", labelcolor="#d95f02")
 
-        ax.axvline(qc_val, color="#333333", linestyle="--", linewidth=1.4, label=f"$q_c = {qc_val:.2f}$")
-        ax.set_title(f"$t = {int(t_sec // 60)}$ min ($q_c = {qc_val:.2f}$)", fontsize=11, fontweight="bold")
-        ax.set_xlabel("Próg prędkości względnej $q$")
-        if ax is axes[0]:
-            ax.set_ylabel("GCC [węzły]", color="#1b9e77")
-        ax.legend(loc="lower left", fontsize=8.5)
+        ax.axvline(qc_val, color="#333333", linestyle="--", linewidth=1.5, label=f"$q_c = {qc_val:.2f}$")
+        ax.set_title(f"Przejście fazowe perkolacji dla $t = {t_min_int}$ min ($q_c = {qc_val:.2f}$)", fontsize=11.5, fontweight="bold")
 
-    fig.suptitle("Przejście fazowe perkolacji sieci drogowej dla wybranych chwil czasu", fontsize=12, fontweight="bold")
-    fig.tight_layout()
-    out_path = plots_dir / "phase_transitions.png"
-    fig.savefig(out_path)
-    plt.close(fig)
-    print(f"[OK] Zapisano {out_path}")
+        lines_1, labels_1 = ax.get_legend_handles_labels()
+        lines_2, labels_2 = ax_r.get_legend_handles_labels()
+        ax.legend(lines_1 + lines_2, labels_1 + labels_2, loc="lower left", fontsize=9)
+
+        save_fig(fig, plots_dir / f"phase_transition_t{t_min_int}min.png")
 
 
-def plot_bottlenecks_ranking(summary_df: pd.DataFrame, plots_dir: Path):
+def plot_bottlenecks_zipf(summary_df: pd.DataFrame, plots_dir: Path):
     if summary_df is None or summary_df.empty:
         return
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.5, 5.6), gridspec_kw={"width_ratios": [1.0, 1.35]})
-
-    # Lewy panel: rozklad Zipfa czestosci wystapien
+    fig, ax = plt.subplots(figsize=(7.2, 5.0))
     ranks = summary_df["rank"].values
     occ = summary_df["occurrence_count"].values
-    ax1.loglog(ranks, occ, "o-", markersize=4, color="#2b5c8f", linewidth=1.3)
-    ax1.set_xlabel("Ranga odcinka drogowego (Zipf)", fontsize=10.5)
-    ax1.set_ylabel("Liczba wystąpień jako wąskie gardło", fontsize=10.5)
-    ax1.set_title("Rozkład częstości wąskich gardeł (skala log-log)", fontsize=11, fontweight="bold")
+    ax.loglog(ranks, occ, "o-", markersize=4.5, color="#2b5c8f", linewidth=1.4)
+    ax.set_xlabel("Ranga odcinka drogowego (Zipf)", fontsize=11)
+    ax.set_ylabel("Liczba wystąpień jako wąskie gardło", fontsize=11)
+    ax.set_title("Rozkład częstości wąskich gardeł (skala log-log)", fontsize=12, fontweight="bold")
+    save_fig(fig, plots_dir / "bottlenecks_zipf.png")
 
-    # Prawy panel: Top 15 ulic
+
+def plot_bottlenecks_top15(summary_df: pd.DataFrame, plots_dir: Path):
+    if summary_df is None or summary_df.empty:
+        return
+
     top = summary_df.head(15).iloc[::-1].copy()
     labels = []
     for _, r in top.iterrows():
@@ -189,29 +230,25 @@ def plot_bottlenecks_ranking(summary_df: pd.DataFrame, plots_dir: Path):
         hw = str(r["highway"])
         labels.append(f"{name} [{hw}]")
 
+    fig, ax = plt.subplots(figsize=(9.2, 5.8))
     colors = plt.cm.OrRd(np.linspace(0.38, 0.88, len(top)))
-    bars = ax2.barh(range(len(top)), top["occurrence_count"], color=colors, edgecolor="#444444", linewidth=0.5)
-    ax2.set_yticks(range(len(top)))
-    ax2.set_yticklabels(labels, fontsize=8.8)
-    ax2.set_xlabel("Liczba okien czasowych jako wąskie gardło", fontsize=10.5)
-    ax2.set_title("Top 15 krytycznych wąskich gardeł we Wrocławiu", fontsize=11, fontweight="bold")
+    bars = ax.barh(range(len(top)), top["occurrence_count"], color=colors, edgecolor="#444444", linewidth=0.5)
+    ax.set_yticks(range(len(top)))
+    ax.set_yticklabels(labels, fontsize=9)
+    ax.set_xlabel("Liczba okien czasowych jako wąskie gardło", fontsize=11)
+    ax.set_title("Top 15 krytycznych wąskich gardeł we Wrocławiu", fontsize=12, fontweight="bold")
 
     for bar, (_, r) in zip(bars, top.iterrows()):
-        ax2.text(
+        ax.text(
             bar.get_width() + 0.35,
             bar.get_y() + bar.get_height() / 2.0,
             f"{int(r['occurrence_count'])}x (ΔGCC≈{int(round(r['mean_delta_gcc_remove']))})",
             va="center",
-            fontsize=8.2,
+            fontsize=8.5,
             color="#222222",
         )
-    ax2.set_xlim(0, top["occurrence_count"].max() * 1.28)
-
-    fig.tight_layout()
-    out_path = plots_dir / "bottlenecks_zipf_and_top.png"
-    fig.savefig(out_path)
-    plt.close(fig)
-    print(f"[OK] Zapisano {out_path}")
+    ax.set_xlim(0, top["occurrence_count"].max() * 1.28)
+    save_fig(fig, plots_dir / "bottlenecks_top15.png")
 
 
 def plot_temporal_evolution(bn_df: pd.DataFrame, summary_df: pd.DataFrame, plots_dir: Path):
@@ -248,12 +285,7 @@ def plot_temporal_evolution(bn_df: pd.DataFrame, summary_df: pd.DataFrame, plots
     ax.set_title("Ewolucja aktywności Top 15 wąskich gardeł w czasie (liczba minut w oknie 15-min)", fontsize=11.5, fontweight="bold")
     cbar = fig.colorbar(im, ax=ax, pad=0.02)
     cbar.set_label("Liczba wystąpień w 15 min")
-
-    fig.tight_layout()
-    out_path = plots_dir / "bottlenecks_temporal_evolution.png"
-    fig.savefig(out_path)
-    plt.close(fig)
-    print(f"[OK] Zapisano {out_path}")
+    save_fig(fig, plots_dir / "bottlenecks_temporal_evolution.png")
 
 
 def plot_wroclaw_map(network_json: Path, summary_df: pd.DataFrame, plots_dir: Path):
@@ -276,7 +308,6 @@ def plot_wroclaw_map(network_json: Path, summary_df: pd.DataFrame, plots_dir: Pa
 
     if summary_df is not None and not summary_df.empty:
         max_occ = float(summary_df["occurrence_count"].max())
-        # Rysuj wszystkie zidentyfikowane waskie gardla (od najslabszych do najsilniejszych)
         rev_df = summary_df.iloc[::-1]
         bn_segs = []
         bn_colors = []
@@ -301,7 +332,6 @@ def plot_wroclaw_map(network_json: Path, summary_df: pd.DataFrame, plots_dir: Pa
         cbar = fig.colorbar(sm, ax=ax, shrink=0.68, pad=0.02)
         cbar.set_label("Liczba wystąpień jako wąskie gardło", fontsize=9.5)
 
-        # Podpisz Top 8 waskich gardel z unikaniem kolizji z ramka i soba nawzajem
         placed_boxes = []
         for _, r in summary_df.head(8).iterrows():
             mx = 0.5 * (r["start_lon"] + r["end_lon"])
@@ -309,7 +339,6 @@ def plot_wroclaw_map(network_json: Path, summary_df: pd.DataFrame, plots_dir: Pa
             nm = str(r["name"]) if pd.notna(r["name"]) and str(r["name"]).strip() else str(r["highway"])
             ax.scatter([mx], [my], color="#b30000", s=34, zorder=5, edgecolor="white", linewidth=0.7)
 
-            # Punkty po prawej stronie mapy podpisuj w lewo, zeby nie wchodzic na colorbar
             on_right = mx > 17.08
             halign = "right" if on_right else "left"
             dx_base = -10 if on_right else 10
@@ -346,12 +375,7 @@ def plot_wroclaw_map(network_json: Path, summary_df: pd.DataFrame, plots_dir: Pa
     ax.set_xlabel("Długość geograficzna (°E)", fontsize=10.5)
     ax.set_ylabel("Szerokość geograficzna (°N)", fontsize=10.5)
     ax.set_title("Przestrzenny rozkład krytycznych wąskich gardeł w sieci drogowej Wrocławia", fontsize=12, fontweight="bold")
-
-    fig.tight_layout()
-    out_path = plots_dir / "wroclaw_bottlenecks_map.png"
-    fig.savefig(out_path)
-    plt.close(fig)
-    print(f"[OK] Zapisano {out_path}")
+    save_fig(fig, plots_dir / "wroclaw_bottlenecks_map.png")
 
 
 def plot_vmax_comparison(dir_p95: Path, dir_limit: Path, plots_dir: Path):
@@ -361,7 +385,7 @@ def plot_vmax_comparison(dir_p95: Path, dir_limit: Path, plots_dir: Path):
     t_p95 = df_p95["bucket_start_sec"] / 60.0
     t_lim = df_lim["bucket_start_sec"] / 60.0
 
-    fig, ax = plt.subplots(figsize=(11, 4.8))
+    fig, ax = plt.subplots(figsize=(10.8, 4.8))
     ax.plot(t_p95, df_p95["q_c"], color="#1f77b4", alpha=0.35, linewidth=1.0)
     ax.plot(t_p95, df_p95["q_c"].rolling(10, center=True, min_periods=1).mean(),
             color="#1f77b4", linewidth=2.2, label="Tryb: 95. percentyl (artykuł Li et al.)")
@@ -375,17 +399,12 @@ def plot_vmax_comparison(dir_p95: Path, dir_limit: Path, plots_dir: Path):
     ax.set_ylim(-0.03, 1.05)
     ax.set_title("Porównanie progu perkolacji $q_c(t)$ dla dwóch definicji $v_{\\max}$", fontsize=12, fontweight="bold")
     ax.legend(loc="upper right")
-
-    fig.tight_layout()
-    out_path = plots_dir / "qc_comparison_vmax.png"
-    fig.savefig(out_path)
-    plt.close(fig)
-    print(f"[OK] Zapisano {out_path}")
+    save_fig(fig, plots_dir / "qc_comparison_vmax.png")
 
 
 def main():
     parser = argparse.ArgumentParser(description="Wizualizacja wynikow symulacji perkolacji ruchu drogowego.")
-    parser.add_argument("--run-dir", type=str, default=None, help="Sciezka do katalogu wynikowego output_*")
+    parser.add_argument("--run-dir", type=str, default=None, help="Sciezka do katalogu wynikowego (np. output/percentile95_...)")
     parser.add_argument("--compare", action="store_true", help="Wygeneruj rowniez porownanie percentile95 vs speed_limit")
     args = parser.parse_args()
 
@@ -393,9 +412,14 @@ def main():
     module_dir = Path(__file__).resolve().parent.parent
     run_dir = resolve_run_dir(module_dir, args.run_dir)
     plots_dir = run_dir / "plots"
-    plots_dir.mkdir(parents=True, exist_ok=True)
+    dir_time = plots_dir / "A_time_evolution"
+    dir_phase = plots_dir / "B_phase_transitions"
+    dir_bn = plots_dir / "C_bottlenecks"
+    for d in (dir_time, dir_phase, dir_bn):
+        d.mkdir(parents=True, exist_ok=True)
 
     print(f"[INFO] Katalog wynikowy: {run_dir}")
+    print(f"[INFO] Katalog wykresow: {plots_dir}")
 
     qc_df = pd.read_csv(run_dir / "qc_timeseries.csv")
     phase_path = run_dir / "phase_transitions.csv"
@@ -405,17 +429,21 @@ def main():
     bn_path = run_dir / "bottlenecks.csv"
     bn_df = pd.read_csv(bn_path) if bn_path.exists() else None
 
-    plot_qc_evolution(qc_df, plots_dir, run_dir.name)
-    plot_phase_transitions(phase_df, qc_df, plots_dir)
-    plot_bottlenecks_ranking(summary_df, plots_dir)
-    plot_temporal_evolution(bn_df, summary_df, plots_dir)
-    plot_wroclaw_map(module_dir / "data" / "wroclaw_simulation_network.json", summary_df, plots_dir)
+    plot_qc_evolution(qc_df, dir_time)
+    plot_mean_r_ij_evolution(qc_df, dir_time)
+    plot_clusters_at_qc_evolution(qc_df, dir_time)
+    plot_congested_edges_evolution(qc_df, dir_time)
+    plot_phase_transitions(phase_df, qc_df, dir_phase)
+    plot_bottlenecks_zipf(summary_df, dir_bn)
+    plot_bottlenecks_top15(summary_df, dir_bn)
+    plot_temporal_evolution(bn_df, summary_df, dir_bn)
+    plot_wroclaw_map(module_dir / "data" / "wroclaw_simulation_network.json", summary_df, dir_bn)
 
     if args.compare:
         dir_p95 = find_latest_by_mode(module_dir, "percentile95")
         dir_lim = find_latest_by_mode(module_dir, "speed_limit")
         if dir_p95 and dir_lim:
-            plot_vmax_comparison(dir_p95, dir_lim, plots_dir)
+            plot_vmax_comparison(dir_p95, dir_lim, dir_time)
         else:
             print("[OSTRZEZENIE] Brak obu katalogow (percentile95 i speed_limit) do porownania.")
 

@@ -199,7 +199,7 @@ void Config::initializeRunPaths() {
     std::string modeTag = vmaxModeToString(vmax_mode);
 
     if (use_timestamp_dir) {
-        run_output_dir = output_base_dir + "_" + modeTag + "_" + run_timestamp;
+        run_output_dir = output_base_dir + "/" + modeTag + "_" + run_timestamp;
     } else {
         run_output_dir = output_base_dir;
     }
