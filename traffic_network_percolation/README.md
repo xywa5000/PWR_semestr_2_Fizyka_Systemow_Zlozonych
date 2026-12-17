@@ -37,10 +37,73 @@ Tradycyjne modele perkolacji (np. standardowa perkolacja węzłów i krawędzi) 
 
 ---
 
-## 3. Planowane Zadania i Struktura Projektu
+## 3. Struktura Katalogów
 
-- [x] **Artykuł źródłowy**: Analiza teoretyczna i przegląd metodologii (katalog `source_article/`).
-- [ ] **Model sieci drogowej**: Reprezentacja grafowa węzłów (skrzyżowań) i krawędzi (odcinków dróg).
-- [ ] **Symulacja dynamiczna**: Implementacja dekompozycji sieci na klastry w zależności od parametru $q$.
-- [ ] **Wykrywanie klastra perkolacyjnego**: Algorytm Hoshena-Kopelmana lub BFS/DFS na składowych spójnych.
-- [ ] **Identyfikacja wąskich gardeł**: Analiza mostów (*bridges*) oraz centralności krawędziowej (*edge betweenness*).
+```text
+traffic_network_percolation/
+├── source_article/     # Publikacja źródłowa (PDF) i schemat blokowy
+├── data/               # Dane wejściowe: wroclaw_simulation_network.json, edge_metrics.csv
+├── include/            # Nagłówki C++17: Config.h, JsonNetworkParser.h, TrafficNetwork.h, PercolationAnalyzer.h, OutputManager.h
+├── src/                # Źródła C++17: Config.cpp, JsonNetworkParser.cpp, TrafficNetwork.cpp, PercolationAnalyzer.cpp, OutputManager.cpp, main.cpp
+├── plotting/           # Skrypty wizualizacji w Pythonie: visualize.py
+├── output*/            # Katalogi wynikowe poszczególnych uruchomień (CSV + podfolder plots/)
+├── config.txt          # Główny plik konfiguracyjny symulacji
+├── config_quick.txt    # Szybki profil testowy (30 okien czasowych)
+├── Makefile            # Budowanie i uruchamianie modułu
+└── README.md           # Dokumentacja modułu
+```
+
+---
+
+## 4. Zaimplementowana Metodologia (C++17 + Python)
+
+1. **Model grafowy i filtrowanie sieci (`TrafficNetwork`)**:
+   - Wczytuje topologię Wrocławia z `data/wroclaw_simulation_network.json` i (domyślnie, `exclude_connectors = true`) odfiltrowuje wirtualne krawędzie typu `connector` (centroidy), pozostawiając **2443** węzły oraz **5043** realne, skierowane odcinki dróg.
+   - Obsługuje dwa tryby prędkości odniesienia $v_{ij}^{\max}$ poprzez parametr `vmax_mode` lub flagę `--vmax-mode`:
+     - `percentile95`: 95. percentyl prędkości wyznaczony z danych ruchu dla każdej drogi (zgodnie z Li et al. 2015).
+     - `speed_limit`: limit prędkości `speed_limit_kmh` zapisany w pliku JSON.
+   - Prędkość chwilowa wyliczana jest jako $v_{ij}(t) = \frac{\text{total\_length\_m}}{\text{mean\_travel\_time\_sec}} \cdot 3.6$. Dla wierszy z `exited_vehicles == 0` (`mean_travel_time_sec == 0.0`) sprawdzany jest stosunek zajętości do pojemności segmentu (`jam_density_threshold = 0.35`): zator daje $r_{ij} = 0.0$, a rzadki ruch lub brak pojazdów — $r_{ij} = 1.0$.
+
+2. **Wyznaczanie $q_c(t)$ i wąskich gardeł (`PercolationAnalyzer`)**:
+   - W każdym oknie czasowym (wszystkie **330** jednominutowych okien z `edge_metrics.csv`) uruchamiany jest iteracyjny **algorytm Tarjana** wyznaczania Silnie Spójnych Składowych (`SCC`) dla progów $q \in [0, 1]$ z krokiem `dq = 0.01`.
+   - Próg krytyczny $q_c(t)$ wyznaczany jest jako wartość $q$, w której druga największa silnie spójna składowa (`SGCC`) osiąga maksimum.
+   - Wąskie gardła (*critical bottlenecks*) w oknie $[q_c - dq, q_c)$ identyfikowane są zarówno przez **przywracanie pojedynczej krawędzi** do $G_{q_c}$ ($\Delta\text{GCC}_{\text{restore}}$), jak i przez **usuwanie krawędzi** ze stanu tuż poniżej krytyczności $G_{q_c - dq}$ ($\Delta\text{GCC}_{\text{remove}}$), co poprawnie wychwytuje także pary skierowanych dróg tworzących dwukierunkowe mosty między `GCC` i `SGCC`.
+
+---
+
+## 5. Kompilacja, Uruchamianie i Wizualizacja
+
+```bash
+# Kompilacja (g++ C++17 -O3)
+make
+
+# Uruchomienie pelnej analizy dla trybu 95. percentyla (artykul)
+./traffic_percolation_sim config.txt --vmax-mode percentile95
+
+# Uruchomienie pelnej analizy dla trybu speed_limit (JSON)
+./traffic_percolation_sim config.txt --vmax-mode speed_limit
+
+# Szybki test (pierwsze 30 okien czasowych)
+./traffic_percolation_sim config_quick.txt
+
+# Generowanie wykresow oraz porownania obu trybow v_max
+python3 plotting/visualize.py --compare
+```
+
+Wygenerowane pliki wynikowe w katalogu `output_<tryb>_<timestamp>/`:
+- `qc_timeseries.csv` — przebieg $q_c(t)$, `GCC(q_c)`, `SGCC(q_c)`, średniego $r_{ij}$ i liczby zatorów w czasie,
+- `phase_transitions.csv` — pełne krzywe $G(q)$ i $SG(q)$ dla każdego okna czasowego,
+- `bottlenecks.csv` — wykryte wąskie gardła w poszczególnych minutach,
+- `bottleneck_summary.csv` — ranking odcinków według częstości występowania jako wąskie gardło,
+- `edge_vmax.csv` — porównanie `speed_limit_kmh` i wyznaczonego 95. percentyla prędkości dla każdej krawędzi,
+- `plots/` — wykresy `qc_evolution.png`, `phase_transitions.png`, `bottlenecks_zipf_and_top.png`, `bottlenecks_temporal_evolution.png`, `wroclaw_bottlenecks_map.png` oraz `qc_comparison_vmax.png`.
+
+---
+
+## 6. Status Zadań
+
+- [x] **Artykuł źródłowy**: Analiza teoretyczna i przegląd metodologii (`source_article/`).
+- [x] **Struktura katalogów**: Foldery `data/`, `include/`, `src/`, `plotting/`, `output*/`.
+- [x] **Model sieci drogowej**: Parser JSON/CSV, filtrowanie `connector`, obsługa `percentile95` i `speed_limit`.
+- [x] **Symulacja dynamiczna i SCC**: Iteracyjny algorytm Tarjana dla wszystkich 330 okien czasowych.
+- [x] **Identyfikacja wąskich gardeł i wizualizacja**: Wykrywanie mostów krytycznych na progu $q_c$ oraz mapa i wykresy ewolucji w czasie.

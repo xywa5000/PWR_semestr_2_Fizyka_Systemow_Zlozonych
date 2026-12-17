@@ -121,7 +121,13 @@ make distclean     # Usuwa pliki binarne oraz foldery z wynikami (output_*)
 │   └── README.md                 # Dokumentacja perkolacji krawedziowej
 └── traffic_network_percolation/  # Modul perkolacji w sieciach ruchu drogowego
     ├── source_article/           # Publikacja zrodlowa (PNAS 2015 / arXiv:1406.5015)
-    └── README.md                 # Opis zagadnienia, modelu i planu implementacji
+    ├── data/                     # Pliki zrodlowe i dane wejsciowe (JSON + CSV)
+    ├── include/                  # Naglowki C++17 (Config, JsonNetworkParser, TrafficNetwork, PercolationAnalyzer, OutputManager)
+    ├── src/                      # Zrodla C++17 symulatora
+    ├── plotting/                 # Skrypty rysujace wykresy i mape Wroclawia (visualize.py)
+    ├── config.txt                # Konfiguracja domyslna symulacji
+    ├── Makefile                  # Makefile modulu traffic_network_percolation
+    └── README.md                 # Dokumentacja metodologii i wynikow
 ```
 
 ---
@@ -132,6 +138,6 @@ make distclean     # Usuwa pliki binarne oraz foldery z wynikami (output_*)
 - **Narzędzie do budowania**: GNU `make`.
 - **Python**: Python 3.8+ z bibliotekami:
   ```bash
-  pip install matplotlib numpy
+  pip install matplotlib numpy pandas
   ```
 - **System operacyjny**: Linux, macOS lub Windows z podsystemem WSL / środowiskiem MinGW/MSYS2.
