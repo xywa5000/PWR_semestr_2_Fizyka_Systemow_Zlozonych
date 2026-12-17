@@ -45,8 +45,8 @@ traffic_network_percolation/
 ├── data/               # Dane wejściowe: wroclaw_simulation_network.json, edge_metrics.csv
 ├── include/            # Nagłówki C++17: Config.h, JsonNetworkParser.h, TrafficNetwork.h, PercolationAnalyzer.h, OutputManager.h
 ├── src/                # Źródła C++17: Config.cpp, JsonNetworkParser.cpp, TrafficNetwork.cpp, PercolationAnalyzer.cpp, OutputManager.cpp, main.cpp
-├── plotting/           # Skrypty wizualizacji w Pythonie: visualize.py
-├── output*/            # Katalogi wynikowe poszczególnych uruchomień (CSV + podfolder plots/)
+├── plotting/           # Skrypty wizualizacji w Pythonie: visualize.py, animate.py, interactive_html.py
+├── output/             # Podkatalogi wynikowe uruchomień: output/<tryb>_<timestamp>/ (CSV + plots/)
 ├── config.txt          # Główny plik konfiguracyjny symulacji
 ├── config_quick.txt    # Szybki profil testowy (30 okien czasowych)
 ├── Makefile            # Budowanie i uruchamianie modułu
@@ -88,15 +88,25 @@ make
 
 # Generowanie wykresow oraz porownania obu trybow v_max
 python3 plotting/visualize.py --compare
+
+# Generowanie interaktywnych animacji HTML5 (pauza, suwak, predkosc, zoom)
+python3 plotting/animate.py
+
+# Opcjonalnie rowniez animacje GIF:
+python3 plotting/animate.py --format all
 ```
 
-Wygenerowane pliki wynikowe w katalogu `output_<tryb>_<timestamp>/`:
+Wygenerowane pliki wynikowe w podkatalogu `output/<tryb>_<timestamp>/`:
 - `qc_timeseries.csv` — przebieg $q_c(t)$, `GCC(q_c)`, `SGCC(q_c)`, średniego $r_{ij}$ i liczby zatorów w czasie,
 - `phase_transitions.csv` — pełne krzywe $G(q)$ i $SG(q)$ dla każdego okna czasowego,
 - `bottlenecks.csv` — wykryte wąskie gardła w poszczególnych minutach,
 - `bottleneck_summary.csv` — ranking odcinków według częstości występowania jako wąskie gardło,
 - `edge_vmax.csv` — porównanie `speed_limit_kmh` i wyznaczonego 95. percentyla prędkości dla każdej krawędzi,
-- `plots/` — wykresy `qc_evolution.png`, `phase_transitions.png`, `bottlenecks_zipf_and_top.png`, `bottlenecks_temporal_evolution.png`, `wroclaw_bottlenecks_map.png` oraz `qc_comparison_vmax.png`.
+- `plots/` — wykresy i animacje pogrupowane tematycznie w podkatalogach:
+  - `A_time_evolution/` — `qc_evolution.png`, `mean_r_ij_evolution.png`, `clusters_at_qc_evolution.png`, `congested_edges_evolution.png`, `qc_comparison_vmax.png`,
+  - `B_phase_transitions/` — `phase_transition_t45min.png`, `phase_transition_t95min.png`, `phase_transition_t220min.png`,
+  - `C_bottlenecks/` — `bottlenecks_zipf.png`, `bottlenecks_top15.png`, `bottlenecks_temporal_evolution.png`, `wroclaw_bottlenecks_map.png`,
+  - `D_interactive/` — `network_percolation_evolution.html`, `percolation_sweep.html` (oraz opcjonalnie pliki `.gif` dla `--format all`).
 
 ---
 

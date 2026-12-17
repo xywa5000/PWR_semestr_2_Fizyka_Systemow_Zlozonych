@@ -16,7 +16,7 @@ SRCS     := $(wildcard $(SRCDIR)/*.cpp)
 OBJS     := $(patsubst $(SRCDIR)/%.cpp, $(OBJDIR)/%.o, $(SRCS))
 TARGET   := traffic_percolation_sim
 
-.PHONY: all clean distclean run run_p95 run_limit run_quick plot debug help
+.PHONY: all clean distclean run run_p95 run_limit run_quick plot animate debug help
 
 all: $(TARGET)
 
@@ -52,6 +52,10 @@ run_quick: $(TARGET)
 plot:
 	@echo "[PLOT] Generowanie wykresow i mapy sieci..."
 	python3 plotting/visualize.py
+
+animate:
+	@echo "[ANIMATE] Generowanie animacji GIF sieci drogowej..."
+	python3 plotting/animate.py
 
 clean:
 	@echo "[CLEAN] Usuwanie plikow obiektowych i programu..."
