@@ -11,6 +11,7 @@ SRCDIR   := src
 INCDIR   := include
 OBJDIR   := obj
 OUTDIR   := output
+PYTHON   := $(shell if [ -x .venv/bin/python ]; then echo .venv/bin/python; elif [ -x .venv/Scripts/python.exe ]; then echo .venv/Scripts/python.exe; else echo python3; fi)
 
 SRCS     := $(wildcard $(SRCDIR)/*.cpp)
 OBJS     := $(patsubst $(SRCDIR)/%.cpp, $(OBJDIR)/%.o, $(SRCS))
@@ -62,11 +63,11 @@ test: $(TEST_BIN)
 
 plot:
 	@echo "[PLOT] Generowanie wykresow i mapy sieci..."
-	python3 plotting/visualize.py
+	$(PYTHON) plotting/visualize.py
 
 animate:
 	@echo "[ANIMATE] Generowanie animacji GIF sieci drogowej..."
-	python3 plotting/animate.py
+	$(PYTHON) plotting/animate.py
 
 clean:
 	@echo "[CLEAN] Usuwanie plikow obiektowych i programu..."

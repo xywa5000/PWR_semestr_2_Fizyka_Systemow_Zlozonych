@@ -3,6 +3,7 @@
 
 #include "Config.h"
 #include "TrafficNetwork.h"
+#include <cstdint>
 #include <vector>
 
 /**

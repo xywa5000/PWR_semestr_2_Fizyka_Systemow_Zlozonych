@@ -26,6 +26,12 @@ traffic_network_percolation/data/*.json
 *.swp
 *~
 
-# Python cache
+# Python cache i srodowisko wirtualne
+.venv/
+venv/
+*.egg-info/
+.eggs/
+build/
+dist/
 __pycache__/
 *.pyc

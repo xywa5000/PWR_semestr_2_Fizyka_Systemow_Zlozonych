@@ -90,6 +90,14 @@ make
 # Testy weryfikacyjne modelu na sieci syntetycznej (tests/README.md)
 make test
 
+# Utworzenie i aktywacja środowiska wirtualnego Python
+python3 -m venv .venv
+source .venv/bin/activate              # Linux/macOS/WSL
+# lub w Windows PowerShell: .venv\Scripts\Activate.ps1
+
+# Instalacja pakietu i zależności Python
+pip install -e .
+
 # Generowanie wykresow oraz porownania obu trybow v_max
 python3 plotting/visualize.py --compare
 

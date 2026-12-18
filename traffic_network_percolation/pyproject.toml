@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "traffic-network-percolation"
+version = "0.1.0"
+description = "Analiza i wizualizacja perkolacji w dynamicznych sieciach ruchu drogowego"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "matplotlib>=3.7",
+    "numpy>=1.24",
+    "pandas>=2.0",
+    "pillow>=9.5",
+    "scipy>=1.10",
+]
+
+[tool.setuptools]
+packages = ["plotting"]
