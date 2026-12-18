@@ -8,7 +8,7 @@ Katalog poświęcony analizie i implementacji zjawiska perkolacji w rzeczywistyc
 
 ## 1. Artykuł Bazowy
 
-Projekt opiera się na przełomowej publikacji:
+Projekt opiera się na publikacji:
 > **Daqing Li, Bowen Fu, Yunpeng Wang, Guangquan Lu, Yehiel Berezin, H. Eugene Stanley, Shlomo Havlin**  
 > *"Percolation transition in dynamical traffic network with evolving critical bottlenecks"*  
 > **PNAS** (Proceedings of the National Academy of Sciences), 2015 / arXiv:1406.5015  
@@ -45,6 +45,7 @@ traffic_network_percolation/
 ├── data/               # Dane wejściowe: wroclaw_simulation_network.json, edge_metrics.csv
 ├── include/            # Nagłówki C++17: Config.h, JsonNetworkParser.h, TrafficNetwork.h, PercolationAnalyzer.h, OutputManager.h
 ├── src/                # Źródła C++17: Config.cpp, JsonNetworkParser.cpp, TrafficNetwork.cpp, PercolationAnalyzer.cpp, OutputManager.cpp, main.cpp
+├── tests/              # Testy weryfikacyjne modelu na grafie syntetycznym (test_percolation.cpp, fixtures/, README.md)
 ├── plotting/           # Skrypty wizualizacji w Pythonie: visualize.py, animate.py, interactive_html.py
 ├── output/             # Podkatalogi wynikowe uruchomień: output/<tryb>_<timestamp>/ (CSV + plots/)
 ├── config.txt          # Główny plik konfiguracyjny symulacji
@@ -86,6 +87,9 @@ make
 # Szybki test (pierwsze 30 okien czasowych)
 ./traffic_percolation_sim config_quick.txt
 
+# Testy weryfikacyjne modelu na sieci syntetycznej (tests/README.md)
+make test
+
 # Generowanie wykresow oraz porownania obu trybow v_max
 python3 plotting/visualize.py --compare
 
@@ -113,7 +117,8 @@ Wygenerowane pliki wynikowe w podkatalogu `output/<tryb>_<timestamp>/`:
 ## 6. Status Zadań
 
 - [x] **Artykuł źródłowy**: Analiza teoretyczna i przegląd metodologii (`source_article/`).
-- [x] **Struktura katalogów**: Foldery `data/`, `include/`, `src/`, `plotting/`, `output*/`.
+- [x] **Struktura katalogów**: Foldery `data/`, `include/`, `src/`, `tests/`, `plotting/`, `output*/`.
 - [x] **Model sieci drogowej**: Parser JSON/CSV, filtrowanie `connector`, obsługa `percentile95` i `speed_limit`.
 - [x] **Symulacja dynamiczna i SCC**: Iteracyjny algorytm Tarjana dla wszystkich 330 okien czasowych.
 - [x] **Identyfikacja wąskich gardeł i wizualizacja**: Wykrywanie mostów krytycznych na progu $q_c$ oraz mapa i wykresy ewolucji w czasie.
+- [x] **Weryfikacja modelu i testy**: Katalog `tests/` z testami granicznymi, sanity checkami i analizą wpływu parametrów na sieci syntetycznej (`tests/README.md`).

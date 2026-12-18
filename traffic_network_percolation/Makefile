@@ -16,7 +16,10 @@ SRCS     := $(wildcard $(SRCDIR)/*.cpp)
 OBJS     := $(patsubst $(SRCDIR)/%.cpp, $(OBJDIR)/%.o, $(SRCS))
 TARGET   := traffic_percolation_sim
 
-.PHONY: all clean distclean run run_p95 run_limit run_quick plot animate debug help
+CORE_OBJS := $(filter-out $(OBJDIR)/main.o, $(OBJS))
+TEST_BIN  := tests/test_percolation
+
+.PHONY: all clean distclean run run_p95 run_limit run_quick test plot animate debug help
 
 all: $(TARGET)
 
@@ -49,6 +52,14 @@ run_quick: $(TARGET)
 	@echo "[RUN] Uruchamianie szybkiego testu z config_quick.txt..."
 	./$(TARGET) config_quick.txt
 
+$(TEST_BIN): $(CORE_OBJS) tests/test_percolation.cpp
+	@echo "[TEST] Kompilacja testow weryfikacyjnych..."
+	$(CXX) $(CXXFLAGS) $(CORE_OBJS) tests/test_percolation.cpp -o $@ $(LDFLAGS)
+
+test: $(TEST_BIN)
+	@echo "[TEST] Uruchamianie testow weryfikacyjnych..."
+	./$(TEST_BIN)
+
 plot:
 	@echo "[PLOT] Generowanie wykresow i mapy sieci..."
 	python3 plotting/visualize.py
@@ -59,7 +70,7 @@ animate:
 
 clean:
 	@echo "[CLEAN] Usuwanie plikow obiektowych i programu..."
-	rm -rf $(OBJDIR) $(TARGET) $(TARGET).exe
+	rm -rf $(OBJDIR) $(TARGET) $(TARGET).exe $(TEST_BIN) $(TEST_BIN).exe
 
 distclean: clean
 	@echo "[DISTCLEAN] Usuwanie katalogow wyjsciowych z danymi oraz znacznikow..."
@@ -72,6 +83,7 @@ help:
 	@echo "  make run_p95    - Uruchamia analize w trybie v_max = 95. percentyl"
 	@echo "  make run_limit  - Uruchamia analize w trybie v_max = speed_limit z JSON"
 	@echo "  make run_quick  - Szybki test (30 timestampow)"
+	@echo "  make test       - Kompiluje i uruchamia testy weryfikacyjne (tests/)"
 	@echo "  make plot       - Generuje wykresy i wizualizacje przestrzenne (plotting/visualize.py)"
 	@echo "  make debug      - Kompiluje z symbolami debugowania (-g -O0)"
 	@echo "  make clean      - Usuwa pliki .o i binarke"

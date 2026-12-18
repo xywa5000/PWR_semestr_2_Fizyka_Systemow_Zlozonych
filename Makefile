@@ -1,7 +1,7 @@
 # Glowny Makefile repozytorium projektow Fizyki Systemow Zlozonych
 # Deleguje wywolania do poszczegolnych symulatorow
 
-.PHONY: all clean distclean help site site_run site_clean site_plot bond bond_run bond_clean bond_plot traffic traffic_run traffic_plot traffic_clean
+.PHONY: all clean distclean help site site_run site_clean site_plot bond bond_run bond_clean bond_plot traffic traffic_run traffic_test traffic_plot traffic_clean
 
 all: site bond traffic
 
@@ -35,6 +35,9 @@ traffic:
 traffic_run:
 	$(MAKE) -C traffic_network_percolation run
 
+traffic_test:
+	$(MAKE) -C traffic_network_percolation test
+
 traffic_plot:
 	$(MAKE) -C traffic_network_percolation plot
 
@@ -62,6 +65,7 @@ help:
 	@echo "  make bond_plot     - Rysuje wykresy i mapy perkolacji krawedziowej"
 	@echo "  make traffic       - Kompiluje symulator perkolacji sieci drogowej"
 	@echo "  make traffic_run   - Uruchamia analize perkolacji sieci drogowej"
+	@echo "  make traffic_test  - Uruchamia testy weryfikacyjne sieci drogowej"
 	@echo "  make traffic_plot  - Rysuje wykresy i mape waskich gardel"
 	@echo "  make clean         - Czysci pliki kompilacji we wszystkich projektach"
 	@echo "  make distclean     - Czysci pliki kompilacji i foldery z wynikami"

@@ -1,0 +1,104 @@
+{
+  "metadata": {
+    "network_name": "synthetic_bridge_verification",
+    "total_nodes": 9,
+    "total_edges": 14
+  },
+  "nodes": [
+    { "id": "A1", "type": "priority_intersection", "has_traffic_lights": false, "coords": [17.00, 51.10] },
+    { "id": "A2", "type": "priority_intersection", "has_traffic_lights": true,  "coords": [17.01, 51.10] },
+    { "id": "A3", "type": "priority_intersection", "has_traffic_lights": false, "coords": [17.01, 51.11] },
+    { "id": "A4", "type": "priority_intersection", "has_traffic_lights": false, "coords": [17.00, 51.11] },
+    { "id": "B1", "type": "priority_intersection", "has_traffic_lights": true,  "coords": [17.02, 51.10] },
+    { "id": "B2", "type": "priority_intersection", "has_traffic_lights": false, "coords": [17.03, 51.10] },
+    { "id": "B3", "type": "priority_intersection", "has_traffic_lights": false, "coords": [17.03, 51.11] },
+    { "id": "B4", "type": "priority_intersection", "has_traffic_lights": false, "coords": [17.02, 51.11] },
+    { "id": "CENTROID_1", "type": "centroid", "has_traffic_lights": false, "coords": [17.015, 51.12] }
+  ],
+  "edges": [
+    {
+      "id": "E_A1_A2", "from_node": "A1", "to_node": "A2", "name": "Klaster A odcinek 1",
+      "highway": "primary", "speed_limit_kmh": 50, "total_length_m": 100.0,
+      "part_a": { "length_m": 100.0, "lanes_count": 1 }, "part_b": { "length_m": 0.0, "lanes_count": 1 },
+      "coords": [[17.00, 51.10], [17.01, 51.10]]
+    },
+    {
+      "id": "E_A2_A3", "from_node": "A2", "to_node": "A3", "name": "Klaster A odcinek 2",
+      "highway": "primary", "speed_limit_kmh": 50, "total_length_m": 100.0,
+      "part_a": { "length_m": 100.0, "lanes_count": 1 }, "part_b": { "length_m": 0.0, "lanes_count": 1 },
+      "coords": [[17.01, 51.10], [17.01, 51.11]]
+    },
+    {
+      "id": "E_A3_A4", "from_node": "A3", "to_node": "A4", "name": "Klaster A odcinek 3",
+      "highway": "primary", "speed_limit_kmh": 50, "total_length_m": 100.0,
+      "part_a": { "length_m": 100.0, "lanes_count": 1 }, "part_b": { "length_m": 0.0, "lanes_count": 1 },
+      "coords": [[17.01, 51.11], [17.00, 51.11]]
+    },
+    {
+      "id": "E_A4_A1", "from_node": "A4", "to_node": "A1", "name": "Klaster A odcinek 4",
+      "highway": "primary", "speed_limit_kmh": 50, "total_length_m": 100.0,
+      "part_a": { "length_m": 100.0, "lanes_count": 1 }, "part_b": { "length_m": 0.0, "lanes_count": 1 },
+      "coords": [[17.00, 51.11], [17.00, 51.10]]
+    },
+    {
+      "id": "E_B1_B2", "from_node": "B1", "to_node": "B2", "name": "Klaster B odcinek 1",
+      "highway": "primary", "speed_limit_kmh": 50, "total_length_m": 100.0,
+      "part_a": { "length_m": 100.0, "lanes_count": 1 }, "part_b": { "length_m": 0.0, "lanes_count": 1 },
+      "coords": [[17.02, 51.10], [17.03, 51.10]]
+    },
+    {
+      "id": "E_B2_B3", "from_node": "B2", "to_node": "B3", "name": "Klaster B odcinek 2",
+      "highway": "primary", "speed_limit_kmh": 50, "total_length_m": 100.0,
+      "part_a": { "length_m": 100.0, "lanes_count": 1 }, "part_b": { "length_m": 0.0, "lanes_count": 1 },
+      "coords": [[17.03, 51.10], [17.03, 51.11]]
+    },
+    {
+      "id": "E_B3_B4", "from_node": "B3", "to_node": "B4", "name": "Klaster B odcinek 3",
+      "highway": "primary", "speed_limit_kmh": 50, "total_length_m": 100.0,
+      "part_a": { "length_m": 100.0, "lanes_count": 1 }, "part_b": { "length_m": 0.0, "lanes_count": 1 },
+      "coords": [[17.03, 51.11], [17.02, 51.11]]
+    },
+    {
+      "id": "E_B4_B1", "from_node": "B4", "to_node": "B1", "name": "Klaster B odcinek 4",
+      "highway": "primary", "speed_limit_kmh": 50, "total_length_m": 100.0,
+      "part_a": { "length_m": 100.0, "lanes_count": 1 }, "part_b": { "length_m": 0.0, "lanes_count": 1 },
+      "coords": [[17.02, 51.11], [17.02, 51.10]]
+    },
+    {
+      "id": "E_BRIDGE_AB", "from_node": "A2", "to_node": "B1", "name": "Most krytyczny A->B",
+      "highway": "trunk", "speed_limit_kmh": 60, "total_length_m": 118.0,
+      "part_a": { "length_m": 118.0, "lanes_count": 1 }, "part_b": { "length_m": 0.0, "lanes_count": 1 },
+      "coords": [[17.01, 51.10], [17.02, 51.10]]
+    },
+    {
+      "id": "E_BRIDGE_BA", "from_node": "B1", "to_node": "A2", "name": "Most krytyczny B->A",
+      "highway": "trunk", "speed_limit_kmh": 60, "total_length_m": 118.0,
+      "part_a": { "length_m": 118.0, "lanes_count": 1 }, "part_b": { "length_m": 0.0, "lanes_count": 1 },
+      "coords": [[17.02, 51.10], [17.01, 51.10]]
+    },
+    {
+      "id": "E_CONN_A_C", "from_node": "A1", "to_node": "CENTROID_1", "name": "Lacznik wirtualny A->C",
+      "highway": "connector", "speed_limit_kmh": 50, "total_length_m": 100.0,
+      "part_a": { "length_m": 100.0, "lanes_count": 1 }, "part_b": { "length_m": 0.0, "lanes_count": 1 },
+      "coords": [[17.00, 51.10], [17.015, 51.12]]
+    },
+    {
+      "id": "E_CONN_C_B", "from_node": "CENTROID_1", "to_node": "B1", "name": "Lacznik wirtualny C->B",
+      "highway": "connector", "speed_limit_kmh": 50, "total_length_m": 100.0,
+      "part_a": { "length_m": 100.0, "lanes_count": 1 }, "part_b": { "length_m": 0.0, "lanes_count": 1 },
+      "coords": [[17.015, 51.12], [17.02, 51.10]]
+    },
+    {
+      "id": "E_CONN_B_C", "from_node": "B1", "to_node": "CENTROID_1", "name": "Lacznik wirtualny B->C",
+      "highway": "connector", "speed_limit_kmh": 50, "total_length_m": 100.0,
+      "part_a": { "length_m": 100.0, "lanes_count": 1 }, "part_b": { "length_m": 0.0, "lanes_count": 1 },
+      "coords": [[17.02, 51.10], [17.015, 51.12]]
+    },
+    {
+      "id": "E_CONN_C_A", "from_node": "CENTROID_1", "to_node": "A1", "name": "Lacznik wirtualny C->A",
+      "highway": "connector", "speed_limit_kmh": 50, "total_length_m": 100.0,
+      "part_a": { "length_m": 100.0, "lanes_count": 1 }, "part_b": { "length_m": 0.0, "lanes_count": 1 },
+      "coords": [[17.015, 51.12], [17.00, 51.10]]
+    }
+  ]
+}

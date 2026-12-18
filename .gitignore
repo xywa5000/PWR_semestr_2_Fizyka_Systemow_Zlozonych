@@ -6,6 +6,7 @@ obj/
 percolation_sim
 bond_percolation_sim
 traffic_percolation_sim
+test_percolation
 
 # Wyjscie symulacji
 site_percolation/output*/
